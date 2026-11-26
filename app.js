@@ -149,7 +149,20 @@ async function compressImage(file, max){
 /* ------------------------------------------------------------------ модель */
 // Нормализованный ученик: {id, full_name, short, phone, curator_id, curator_name, stage, stage_status, university, program,
 //   docs_deadline, extra, activated, docs:{type:{id,status,reason,file_path,updated_at}}}
-const ctx = { role:null, me:null, students:[], staff:[], lastInvite:null };
+const ctx = { role:null, me:null, students:[], staff:[], lastInvite:null, amoStatuses:[] };
+// amoCRM: воронка кураторов «Операционный отдел». Этапы берутся из amo_statuses (их меняют кураторы в amo).
+const AMO = {domain:'slovakschoolzara.amocrm.ru', pipeline:11233474, skip:[88121754, 143], won:142, lost:143};
+const amoLeadUrl = id => `https://${AMO.domain}/leads/detail/${encodeURIComponent(id)}`;
+const isDocsStage = name => /документ/i.test(String(name||''));
+// Путь из amo: только если у ученика есть сделка, она в воронке и этапы уже загружены.
+function amoPath(st){
+  if (!st.amo_lead_id || st.amo_left_at || !ctx.amoStatuses.length) return null;
+  const list = ctx.amoStatuses.filter(s => Number(s.pipeline_id) === AMO.pipeline && !AMO.skip.includes(Number(s.status_id)))
+    .sort((a,b) => a.sort - b.sort);
+  if (!list.length) return null;
+  const cur = ctx.amoStatuses.find(s => Number(s.status_id) === Number(st.amo_status_id));
+  return {list, cur:cur || null, curId:Number(st.amo_status_id), curSort: cur ? cur.sort : -Infinity};
+}
 const state = { screen:'path', doc:null, sid:null, peek:false };
 
 const track = st => TRACKS[st.program] || TRACKS.base;
@@ -160,14 +173,29 @@ function counts(st){
   return {total:all.length, ok:all.filter(k=>s(k)==='accepted').length, review:all.filter(k=>s(k)==='review').length,
     bad:all.filter(k=>s(k)==='returned').length, todo:all.filter(k=>s(k)==='missing').length};
 }
+function docsStage(st, o){
+  const c = counts(st);
+  o.st = c.ok===c.total ? 'done' : (c.bad ? 'bad' : (c.todo ? 'student' : 'agency'));
+  o.s = c.ok===c.total ? 'все документы приняты' : c.bad ? 'документ вернули на переделку' : c.todo ? `загружено ${c.ok} из ${c.total}` : 'куратор проверяет загруженное';
+  return o;
+}
 function stages(st){
+  const ap = amoPath(st);
+  if (ap){
+    const won = ap.curId === AMO.won;
+    return ap.list.map(s => {
+      const id = Number(s.status_id), o = {t: id === AMO.won ? 'Готово' : s.name, amo:true, cur: id === ap.curId};
+      if (isDocsStage(s.name)){ o.derive = 'docs'; return docsStage(st, o); }
+      if (won || s.sort < ap.curSort) o.st = 'done';
+      else if (id === ap.curId) o.st = 'progress';
+      else o.st = 'locked';
+      return o;
+    });
+  }
   return track(st).stages.map((s, i) => {
     const o = {t:s.t, s:s.s, derive:s.derive};
-    if (s.derive === 'docs'){
-      const c = counts(st);
-      o.st = c.ok===c.total ? 'done' : (c.bad ? 'bad' : (c.todo ? 'student' : 'agency'));
-      o.s = c.ok===c.total ? 'все документы приняты' : c.bad ? 'документ вернули на переделку' : c.todo ? `загружено ${c.ok} из ${c.total}` : 'куратор проверяет загруженное';
-    } else if (i < st.stage) o.st = 'done';
+    if (s.derive === 'docs') docsStage(st, o);
+    else if (i < st.stage) o.st = 'done';
     else if (i === st.stage) o.st = st.stage_status || 'progress';
     else o.st = 'locked';
     return o;
@@ -205,7 +233,7 @@ function scPath(st){
     ${installHint()}${turn}
     <p class="eyebrow-lbl">Путь в вуз</p>
     <div class="list">${ss.map((s,i)=>`
-      <button class="row${ROWCLASS[s.st]||''}${['locked','agency','external'].includes(s.st)?' static':''}" ${s.derive==='docs'?'data-go="docs"':(i===ss.length-1?'data-go="adapt"':'')}>
+      <button class="row${ROWCLASS[s.st]||''}${['locked','agency','external'].includes(s.st)?' static':''}" ${s.derive==='docs'?'data-go="docs"':(i===ss.length-1&&!s.amo?'data-go="adapt"':'')}>
         <span class="num ${NUMCLASS[s.st]||''}">${i+1}</span>
         <span class="rt"><b class="${s.st==='locked'?'mute':''}">${esc(s.t)}</b><span class="${s.st==='bad'?'bad':''}">${esc(s.s||STLABEL[s.st])}</span></span>
       </button>`).join('')}</div>`;
@@ -345,14 +373,24 @@ function renderConsole(){
     </form>${inviteCard()}</div>`;
 
   const rows = ctx.students.map(st => {
-    const tr = track(st), c = counts(st), ss = stages(st), cur = ss[Math.min(st.stage, ss.length-1)];
-    const stageSel = `<select data-stage="${esc(st.id)}" aria-label="Этап">${tr.stages.map((s,i)=>`<option value="${i}"${i===st.stage?' selected':''}>${i+1}. ${esc(s.t)}</option>`).join('')}</select>`;
-    const statusSel = cur.derive==='docs' ? `<span class="chip ${c.bad?'pop':c.todo?'brand':''}">${esc(cur.s)}</span>`
-      : `<select data-status="${esc(st.id)}" aria-label="Статус этапа">${STAGE_STATUSES.map(v=>`<option value="${v}"${st.stage_status===v?' selected':''}>${STLABEL[v]}</option>`).join('')}</select>`;
-    return `<div class="srow"><div><b>${esc(st.full_name)}</b><small>${esc(tr.name)} · документы ${c.ok} из ${c.total}${st.phone?' · '+esc(st.phone):''}${admin&&st.curator_id?' · '+esc(staffName(st.curator_id)):''}</small>
+    const tr = track(st), c = counts(st), ss = stages(st), ap = amoPath(st);
+    const lead = st.amo_lead_id ? `<a class="mini line" href="${esc(amoLeadUrl(st.amo_lead_id))}" target="_blank" rel="noopener">Сделка amo</a>` : '';
+    let mid, statusSel;
+    if (ap){
+      const cs = ss.find(s => s.cur), name = ap.curId === AMO.lost ? 'Закрыто в amo' : ap.curId === AMO.won ? 'Готово' : (ap.cur ? ap.cur.name : 'этап не найден');
+      mid = `<div><span class="chip brand">${esc(name)}</span><small>из amo, меняется в сделке${st.amo_synced_at?' · '+esc(fmtWhen(st.amo_synced_at)):''}</small></div>`;
+      statusSel = cs && cs.derive==='docs' ? `<span class="chip ${c.bad?'pop':c.todo?'brand':''}">${esc(cs.s)}</span>` : '';
+    } else {
+      const cur = ss[Math.min(st.stage, ss.length-1)];
+      const stageSel = `<select data-stage="${esc(st.id)}" aria-label="Этап">${tr.stages.map((s,i)=>`<option value="${i}"${i===st.stage?' selected':''}>${i+1}. ${esc(s.t)}</option>`).join('')}</select>`;
+      statusSel = cur.derive==='docs' ? `<span class="chip ${c.bad?'pop':c.todo?'brand':''}">${esc(cur.s)}</span>`
+        : `<select data-status="${esc(st.id)}" aria-label="Статус этапа">${STAGE_STATUSES.map(v=>`<option value="${v}"${st.stage_status===v?' selected':''}>${STLABEL[v]}</option>`).join('')}</select>`;
+      mid = `<div>${stageSel}<small>${st.amo_lead_id&&st.amo_left_at?'сделка ушла из воронки кураторов · ':''}${cur.derive==='docs'?'документы считаются автоматически':'статус этапа справа'}</small></div>`;
+    }
+    return `<div class="srow"><div><b>${esc(st.full_name)}</b><small>${esc(ap?'amo · Операционный отдел':tr.name)} · документы ${c.ok} из ${c.total}${st.phone?' · '+esc(st.phone):''}${admin&&st.curator_id?' · '+esc(staffName(st.curator_id)):''}</small>
         <small>${st.activated?'<span class="dot ok"></span>вошёл по ссылке':'<span class="dot"></span>ещё не входил'}</small></div>
-      <div>${stageSel}<small>${cur.derive==='docs'?'документы считаются автоматически':'статус этапа справа'}</small></div>
-      <div class="q-act">${statusSel}<button class="mini line" data-open="${esc(st.id)}">Открыть</button><button class="mini line" data-invite="${esc(st.id)}">Ссылка</button></div></div>`;
+      ${mid}
+      <div class="q-act">${statusSel}${lead}<button class="mini line" data-open="${esc(st.id)}">Открыть</button><button class="mini line" data-invite="${esc(st.id)}">Ссылка</button></div></div>`;
   }).join('') || `<p class="empty">Пока никого. Добавьте ученика выше.</p>`;
 
   const team = admin ? `<div class="panel"><h3>Команда</h3><p class="hint">Сначала создайте пользователя в Supabase → Authentication → Users (email + пароль), затем назначьте роль здесь.</p>
@@ -369,7 +407,8 @@ function renderConsole(){
   el.innerHTML = `<div class="panel"><h3>Очередь проверки${queue.length?` · ${queue.length}`:''}</h3>
       <p class="hint">Всё, что загрузили ученики. Причина возврата уходит ученику дословно.</p>${qhtml}</div>
     ${addForm}
-    <div class="panel"><h3>Ученики · ${ctx.students.length}</h3><p class="hint">Этап и статус меняются прямо в строке. «Ссылка» — выдать новую, если ученик потерял вход.</p>${rows}</div>
+    <div class="panel"><h3>Ученики · ${ctx.students.length}</h3><p class="hint">Этап учеников со сделкой в amo меняется в amo (воронка «Операционный отдел») и подтягивается сам. У остальных — прямо в строке. «Ссылка» — выдать новую, если ученик потерял вход.</p>
+      ${admin && !DEMO ? `<div class="q-act" style="margin-bottom:8px"><button class="mini line" data-amosync="1">Обновить из amo</button></div>` : ''}${rows}</div>
     ${team}`;
   restoreInputs(el, kept);
 }
@@ -549,7 +588,9 @@ function normLive(s, docs, curatorName){
   docs.filter(x => x.student_id === s.id).forEach(x => { d[x.type] = {id:x.id, status:x.status, reason:x.return_reason, file_path:x.file_path, updated_at:x.updated_at}; });
   return {id:s.id, full_name:s.full_name, short:shortName(s.full_name), phone:s.phone||'', curator_id:s.curator_id, curator_name:curatorName||'',
     stage:Number(s.stage)||0, stage_status:s.stage_status||'progress', university:s.university||'', program:s.program||'base',
-    docs_deadline:s.docs_deadline, extra:s.extra||{}, activated:!!s.auth_user_id, docs:d};
+    docs_deadline:s.docs_deadline, extra:s.extra||{}, activated:!!s.auth_user_id, docs:d,
+    amo_lead_id:s.amo_lead_id||null, amo_status_id:s.amo_status_id||null, amo_responsible_id:s.amo_responsible_id||null,
+    amo_pipeline_id:s.amo_pipeline_id||null, amo_left_at:s.amo_left_at||null, amo_synced_at:s.amo_synced_at||null};
 }
 const live = {
   async load(){
@@ -559,7 +600,7 @@ const live = {
     const pr = await sb.from('profiles').select('id,role,name').eq('id', uid).maybeSingle(); if (pr.error) throw pr.error;
     const prof = pr.data;
     if (!prof) return {state: session.user.is_anonymous ? 'unbound' : 'norole', email: session.user.email};
-    let sq = sb.from('students').select('id,full_name,phone,curator_id,stage,stage_status,university,program,docs_deadline,extra,auth_user_id,created_at').order('created_at', {ascending:true});
+    let sq = sb.from('students').select('id,full_name,phone,curator_id,stage,stage_status,university,program,docs_deadline,extra,auth_user_id,created_at,amo_lead_id,amo_status_id,amo_responsible_id,amo_pipeline_id,amo_left_at,amo_synced_at').order('created_at', {ascending:true});
     if (prof.role === 'student') sq = sq.eq('auth_user_id', uid);
     const sr = await sq; if (sr.error) throw sr.error;
     const studs = sr.data || [];
@@ -567,13 +608,16 @@ const live = {
     let dq = sb.from('documents').select('id,student_id,type,status,return_reason,file_path,updated_at');
     if (prof.role === 'student') dq = dq.eq('student_id', studs[0].id);
     const dr = await dq; if (dr.error) throw dr.error;
+    // Этапы amo: если миграция amo.sql ещё не выполнена — просто работаем без них.
+    const ar = await sb.from('amo_statuses').select('pipeline_id,status_id,name,sort,color,is_final').eq('pipeline_id', AMO.pipeline).order('sort');
+    const amoStatuses = ar.error ? [] : (ar.data || []);
     let staff = [], curatorName = '';
     if (prof.role !== 'student'){
       const r = await sb.from('profiles').select('id,name,role').in('role', ['admin','curator']).order('name'); staff = r.data || [];
     } else if (studs[0].curator_id){
       const r = await sb.from('profiles').select('id,name').eq('id', studs[0].curator_id).maybeSingle(); curatorName = (r.data && r.data.name) || '';
     }
-    return {state:'ok', me:prof, students:studs.map(s => normLive(s, dr.data || [], curatorName || (staff.find(p => p.id === s.curator_id)||{}).name)), staff};
+    return {state:'ok', me:prof, amoStatuses, students:studs.map(s => normLive(s, dr.data || [], curatorName || (staff.find(p => p.id === s.curator_id)||{}).name)), staff};
   },
   async submitDoc(sid, type, file){
     const ext = file.type === 'application/pdf' ? 'pdf' : file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : /hei[cf]/.test(file.type) ? 'heic' : 'jpg';
@@ -586,6 +630,14 @@ const live = {
   async review(sid, type, ok, reason){
     const r = await sb.from('documents').update({status: ok ? 'accepted' : 'returned', return_reason: ok ? null : reason}).eq('student_id', sid).eq('type', type).select('id');
     if (r.error) throw r.error; if (!r.data || !r.data.length) throw new Error('forbidden');
+    // Примечание в сделку amo (не мешает работе, если amo недоступен)
+    const st = ctx.students.find(s => s.id === sid);
+    if (st && st.amo_lead_id) sb.functions.invoke('amo-sync', {body:{mode:'note', student_id:sid, doc_type:type, doc_name:(DOCS[type]||{}).n || type}}).catch(() => {});
+  },
+  async amoSync(){
+    const r = await sb.functions.invoke('amo-sync', {body:{mode:'full'}});
+    if (r.error) throw r.error; if (!r.data || !r.data.ok) throw new Error((r.data && r.data.error) || 'amo');
+    return r.data;
   },
   async setStage(sid, stage, status){
     const r = await sb.from('students').update({stage, stage_status:status}).eq('id', sid).select('id');
@@ -623,7 +675,7 @@ async function refresh(){
   }
   if (ctx.inviteError){ toast('Ссылка уже использована — открыт ваш кабинет', 4000); ctx.inviteError = null; }
   const first = !ctx.role;
-  ctx.role = res.me.role; ctx.me = res.me; ctx.students = res.students; ctx.staff = res.staff;
+  ctx.role = res.me.role; ctx.me = res.me; ctx.students = res.students; ctx.staff = res.staff; ctx.amoStatuses = res.amoStatuses || [];
   if (ctx.role === 'student') state.sid = ctx.students[0].id;
   render();
   if (first) subscribe();
@@ -635,6 +687,7 @@ function subscribe(){
     channel = sb.channel('zara-db')
       .on('postgres_changes', {event:'*', schema:'public', table:'documents'}, () => scheduleReload())
       .on('postgres_changes', {event:'*', schema:'public', table:'students'}, () => scheduleReload())
+      .on('postgres_changes', {event:'*', schema:'public', table:'amo_statuses'}, () => scheduleReload())
       .subscribe();
   }catch(e){ channel = null; }
 }
@@ -748,6 +801,12 @@ document.addEventListener('click', async e => {
     const st = ctx.students.find(s => s.id === inv.dataset.invite); if (!st) return;
     if (!confirm(`Выдать новую ссылку для ${st.full_name}? Старая ссылка и текущий вход ученика перестанут работать.`)) return;
     act(inv, async () => { const code = await store().newInvite(st.id); if (!DEMO) await refresh(); showInvite(st.full_name, st.phone, code); });
+    return;
+  }
+  const as = t.closest('[data-amosync]');
+  if (as && !DEMO){
+    act(as, async () => { toast('Синхронизация с amo…', 20000); const d = await live.amoSync(); await refresh();
+      toast(`amo: сделок ${d.leads||0}, новых ${d.created||0}, привязано ${d.linked||0}, обновлено ${(d.updated||0)+(d.left||0)}`, 5000); });
     return;
   }
   const cp = t.closest('[data-copy]');
