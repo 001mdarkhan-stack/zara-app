@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Кабинет ученика Zara</title>
-<meta name="description" content="Кабинет ученика Zara Agency">
+<meta name="description" content="Кабинет ученика Zara Agency: путь в вуз Словакии, документы, вуз, словацкий">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#33116E">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -61,10 +61,6 @@ body{color:var(--ink);font-family:var(--ui);font-size:15px;line-height:1.45;-web
 .brandmark{font-family:var(--display);font-weight:700;font-size:17px;letter-spacing:-.02em;flex:none}
 .brandmark small{display:block;font-family:var(--ui);font-weight:600;font-size:11px;color:var(--hero-dim);letter-spacing:.02em}
 .topbar .sp{flex:1}
-.seg{display:inline-flex;background:rgba(255,255,255,.14);border-radius:12px;padding:3px;gap:2px}
-.seg button{font-family:var(--ui);font-size:13px;font-weight:700;border:0;background:transparent;color:var(--hero-dim);
-  padding:8px 11px;border-radius:9px;cursor:pointer}
-.seg button[aria-pressed="true"]{background:#fff;color:#33116E}
 .iconbtn{border:0;background:rgba(255,255,255,.14);color:#fff;width:38px;height:38px;border-radius:12px;
   font-size:18px;cursor:pointer;flex:none}
 
@@ -99,7 +95,8 @@ select{font-family:var(--ui);font-size:15px;font-weight:500;padding:12px;border-
   .phone{border-radius:0;box-shadow:none;height:auto;min-height:0;background:var(--bg);overflow:visible;display:block}
   .screen{overflow:visible;padding:18px 16px calc(100px + var(--sb))}
   .tabbar{position:fixed;left:10px;right:10px;bottom:calc(10px + var(--sb));z-index:9}
-  body.curator .phone{display:none}
+  body.curator:not(.peek) .phone{display:none}
+  body.curator.peek .console{display:none}
   body.student .console{display:none}
   .console{padding:16px 16px calc(30px + var(--sb))}
 }
@@ -187,332 +184,63 @@ h2.sc{font-family:var(--display);font-weight:600;font-size:26px;letter-spacing:-
 .install button{margin-left:auto}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 :focus-visible{outline:2.5px solid var(--brand);outline-offset:2px}
+
+/* v2: вход, формы консоли, ссылки-приглашения */
+.demo-chip{background:var(--pop);color:var(--on-pop);font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:5px 9px}
+body.gated .stage{display:none}
+.gate{max-width:460px;margin:28px auto;padding:0 16px calc(30px + var(--sb))}
+.gate .panel{box-shadow:var(--shadow)}
+@media (min-width:941px){
+  body.student:not(.demo) .stage{grid-template-columns:minmax(0,420px);justify-content:center}
+  body.student:not(.demo) .console{display:none}
+  #backBtn{display:none!important}
+}
+.form{margin-top:6px}
+.lbl{display:block;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);margin:14px 0 6px}
+.field{font-family:var(--ui);font-size:16px;font-weight:500;padding:12px;border-radius:12px;width:100%;
+  border:1.5px solid var(--line);background:var(--surface);color:var(--ink)}
+.field:focus{border-color:var(--brand);outline:none}
+.grid2.tight{margin-top:0}
+.grid2.tight select{width:100%}
+.invite{margin-top:16px;background:var(--brand-soft);color:var(--ink);border-radius:var(--r);padding:16px}
+.invite b{display:block;font-size:15px;font-weight:700;color:var(--brand-ink)}
+.invite .link{display:block;margin:8px 0 12px;font-size:13px;word-break:break-all;background:var(--surface);border-radius:10px;padding:10px;color:var(--ink)}
+a.mini{text-decoration:none;display:inline-block}
+.mini.wa{background:#25D366;color:#06301A}
+.mini:disabled{opacity:.5;cursor:default}
+.srow small{display:block}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--faint);margin-right:6px;vertical-align:1px}
+.dot.ok{background:var(--mint)}
+.note.bad{color:var(--pop-ink);font-weight:600}
 </style>
 </head>
-<body class="student">
+<body class="gated">
 
 <header class="topbar">
-  <div class="brandmark">Zara<small>кабинет ученика</small></div>
+  <button class="iconbtn" type="button" id="backBtn" aria-label="К списку учеников" hidden>←</button>
+  <div class="brandmark">Zara<small id="brandSub">кабинет ученика</small></div>
+  <span class="chip demo-chip" id="demoChip" hidden>демо</span>
   <div class="sp"></div>
-  <span class="seg" role="group" aria-label="Режим">
-    <button type="button" data-role="student" aria-pressed="true">Ученик</button>
-    <button type="button" data-role="curator" aria-pressed="false">Куратор</button>
-  </span>
-  <button class="iconbtn" type="button" id="openSettings" aria-label="Настройки">⋯</button>
+  <button class="iconbtn" type="button" id="openSettings" aria-label="Меню" hidden>⋯</button>
 </header>
 
-<main class="stage">
-  <div class="phone" id="phone">
-    <div class="screen" id="screen"></div>
-    <nav class="tabbar" id="tabs"></nav>
+<main>
+  <div class="gate" id="gate"><div class="panel"><h3>Загружаем…</h3><p class="hint">Открываем кабинет</p></div></div>
+  <div class="stage">
+    <div class="phone" id="phone">
+      <div class="screen" id="screen"></div>
+      <nav class="tabbar" id="tabs"></nav>
+    </div>
+    <div class="console" id="console"></div>
   </div>
-  <div class="console" id="console"></div>
 </main>
 
 <div class="sheet-bg" id="sheetBg" hidden></div>
-<div class="sheet" id="sheet" hidden role="dialog" aria-label="Настройки">
-  <h3>Настройки</h3>
-  <p>Пока это демо без сервера: данные хранятся только на этом телефоне.</p>
-  <label for="who">Чей кабинет открыть</label>
-  <select id="who"></select>
-  <button class="btn line" type="button" id="reset">Сбросить демо-данные</button>
-  <button class="btn" type="button" id="closeSettings">Готово</button>
-</div>
-<div class="toast" id="toast" hidden></div>
+<div class="sheet" id="sheet" hidden role="dialog" aria-label="Меню"></div>
+<div class="toast" id="toast" hidden role="status" aria-live="polite"></div>
 
-<script>
-const TRACKS = {
-  base:{name:'Поступление в университет', chip:'Базовый тариф',
-    stages:[
-      {t:'Договор подписан', s:'8 января', st:'done'},
-      {t:'Пакет документов', derive:'docs'},
-      {t:'Апостиль и перевод', s:'оформляется в Алматы', st:'locked'},
-      {t:'Нострификация аттестата', s:'на стороне агентства', st:'locked'},
-      {t:'Подача в вузы', st:'locked'},
-      {t:'Ответ вуза и приглашение', s:'срок зависит от вуза', st:'locked'},
-      {t:'Виза и сборы', st:'locked'},
-      {t:'Переезд и адаптация', s:'2 месяца сопровождения включены', st:'locked'}],
-    docs:['passport','photo','diploma','birth','police','medical','motivation','consent','apostille']},
-  course_almaty:{name:'Курс + поступление, Алматы', chip:'Курс + поступление · Алматы',
-    stages:[
-      {t:'Договор подписан', s:'8 января', st:'done'},
-      {t:'Пакет документов', derive:'docs'},
-      {t:'Курс словацкого', s:'4 месяц из 8, посещаемость 86%', st:'progress'},
-      {t:'Экзамен на уровень B2', s:'6 июня', st:'locked'},
-      {t:'Нострификация аттестата', s:'на стороне агентства', st:'locked'},
-      {t:'Подача в вузы', st:'locked'},
-      {t:'Виза и сборы', st:'locked'},
-      {t:'Переезд и адаптация', s:'2 месяца сопровождения включены', st:'locked'}],
-    docs:['passport','photo','diploma','birth','police','medical','motivation','consent','apostille']},
-  med_trencin:{name:'Медицина, Тренчин', chip:'Медицина · Тренчин, очно',
-    stages:[
-      {t:'Договор подписан', s:'8 января', st:'done'},
-      {t:'Документы, включая медицинские', derive:'docs'},
-      {t:'Курс в Тренчине', s:'словацкий, биология, химия', st:'progress'},
-      {t:'Пробный экзамен', s:'20 марта', st:'locked'},
-      {t:'Вступительный экзамен в вуз', s:'6 июня, Univerzita Komenského', st:'locked'},
-      {t:'Результат и подача документов', st:'locked'},
-      {t:'Приглашение и виза', st:'locked'},
-      {t:'Переезд и адаптация', s:'2 месяца сопровождения включены', st:'locked'}],
-    docs:['passport','photo','diploma','birth','police','medical','motivation','consent','apostille','biochem','vacc','fluoro']}
-};
-const DOCS = {
-  passport:{n:'Загранпаспорт', req:['Разворот с фото целиком, все четыре угла в кадре','Без бликов на ламинате','PDF или JPG, до 10 МБ']},
-  photo:{n:'Фото 3,5 × 4,5', req:['Белый фон, без головного убора','Лицо занимает 70–80% кадра','JPG или PNG']},
-  diploma:{n:'Аттестат', req:['Обе стороны, включая приложение с оценками','Печать школы читается','PDF одним файлом']},
-  apostille:{n:'Апостиль на аттестат', req:['Апостиль попадает в кадр целиком','Виден номер и дата выдачи','Ставится в Министерстве образования РК']},
-  birth:{n:'Свидетельство о рождении', req:['Скан целиком, без обрезанных краёв','PDF или JPG']},
-  police:{n:'Справка о несудимости', req:['Действительна 3 месяца с даты выдачи','Скан цветной']},
-  medical:{n:'Медицинская справка', req:['Форма 086-У','Печать и подпись врача читаются']},
-  motivation:{n:'Мотивационное письмо', req:['На словацком или английском','Одна страница','PDF']},
-  consent:{n:'Согласие родителей', req:['Обязательно, если на дату подачи нет 18 лет','Нотариально заверенное']},
-  biochem:{n:'Оценки по биологии и химии', req:['За 10 и 11 класс','Заверена школой']},
-  vacc:{n:'Сертификат о вакцинации', req:['Полный список прививок','Печать поликлиники']},
-  fluoro:{n:'Заключение флюорографии', req:['Не старше 12 месяцев','С описанием врача']}
-};
-const REASONS = [
-  'Апостиль обрезан по нижнему краю, не видно номер и дату. Пересканируйте весь лист целиком',
-  'Скан нечитаемый: блики по центру страницы. Снимите при рассеянном свете',
-  'Не хватает второй страницы с оценками. Загрузите документ полностью'
-];
-const UNI = {
-  mb:{n:'Univerzita Mateja Bela', city:'Банска-Бистрица', fac:'Экономический факультет', lang:'словацкий, B2', dl:'до 31 марта', cost:'бесплатно', dorm:'от 90 € / мес', app:'Заявка подана 3 марта', appNote:'Ответ ожидаем до конца апреля'},
-  uk:{n:'Univerzita Komenského', city:'Братислава', fac:'Медицинский факультет', lang:'словацкий, C1', dl:'экзамен 6 июня', cost:'бесплатно', dorm:'от 115 € / мес', app:'Подача откроется после экзамена', appNote:'Регистрация на экзамен до 30 апреля'}
-};
-const ADAPT = [
-  {t:'Заселение в общежитие', s:'комната 314', st:'done'},
-  {t:'Регистрация в полиции', s:'три рабочих дня с даты въезда', st:'now'},
-  {t:'Медицинская страховка', s:'оформляет агентство', st:'done'},
-  {t:'Банковский счёт', s:'нужен для стипендии', st:'todo'},
-  {t:'Транспортная карта и ISIC', s:'после регистрации', st:'todo'}
-];
-const LESSONS = [
-  ['11','вт','Číslovky: числительные и даты','18:00 — 19:30'],
-  ['14','пт','Predložky: предлоги места','18:00 — 19:30'],
-  ['18','вт','Разговорная практика: в общежитии','18:00 — 19:30'],
-  ['21','пт','Budúci čas: будущее время','18:00 — 19:30'],
-  ['25','вт','Контрольная за март','18:00 — 20:00']
-];
-function seed(){
-  return [
-    {id:1, name:'Айсулу Нурланова', short:'Айсулу', track:'course_almaty', uni:'mb', arrived:false,
-     group:{n:'B-4', fmt:'Алматы · время алматинское', teacher:'Мария Голубова', att:'12 из 14', lvl:'A2', streak:12},
-     docs:{passport:'accepted',photo:'accepted',diploma:'accepted',birth:'accepted',police:'accepted',medical:'accepted',motivation:'accepted',consent:'not',apostille:'not'},
-     checked:'проверено 6 марта', stageOverride:{}},
-    {id:2, name:'Алишер Жумабаев', short:'Алишер', track:'med_trencin', uni:'uk', arrived:false,
-     group:{n:'MED-1', fmt:'Тренчин · время братиславское', teacher:'Zuzana Kováčová', att:'21 из 22', lvl:'B1', streak:31},
-     docs:{passport:'accepted',photo:'accepted',diploma:'accepted',birth:'accepted',police:'accepted',medical:'accepted',motivation:'accepted',consent:'accepted',apostille:'accepted',biochem:'rejected',vacc:'accepted',fluoro:'in_review'},
-     rejectNote:{biochem:REASONS[2]}, checked:'проверено вчера', stageOverride:{}},
-    {id:3, name:'Дана Сериккызы', short:'Дана', track:'base', uni:'mb', arrived:true, group:null,
-     docs:{passport:'accepted',photo:'accepted',diploma:'accepted',birth:'accepted',police:'accepted',medical:'accepted',motivation:'accepted',consent:'accepted',apostille:'accepted'},
-     checked:'проверено 3 дня назад', stageOverride:{}}
-  ];
-}
-const KEY='zara-app-v1';
-function load(){ try{ const d=JSON.parse(localStorage.getItem(KEY)); if(d&&Array.isArray(d.students)) return d; }catch(e){} return null; }
-function save(){ try{ localStorage.setItem(KEY, JSON.stringify({students, state})); }catch(e){} }
-const saved = load();
-let students = saved ? saved.students : seed();
-let state = saved ? Object.assign({role:'student', sid:1, screen:'path', doc:null}, saved.state) : {role:'student', sid:1, screen:'path', doc:null};
-
-const $ = id => document.getElementById(id);
-const S = () => students.find(s => s.id === state.sid) || students[0];
-const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-function toast(msg){ const t=$('toast'); t.textContent=msg; t.hidden=false; clearTimeout(t._h); t._h=setTimeout(()=>{t.hidden=true;},2600); }
-function docList(st){ return TRACKS[st.track].docs; }
-function counts(st){
-  const all=docList(st);
-  return {total:all.length, ok:all.filter(k=>st.docs[k]==='accepted').length, review:all.filter(k=>st.docs[k]==='in_review').length,
-    bad:all.filter(k=>st.docs[k]==='rejected').length, todo:all.filter(k=>st.docs[k]==='not').length};
-}
-function stages(st){
-  return TRACKS[st.track].stages.map((s,i) => {
-    const o=Object.assign({}, s);
-    if (st.stageOverride && st.stageOverride[i]) o.st = st.stageOverride[i];
-    if (s.derive==='docs'){
-      const c=counts(st);
-      o.st = c.ok===c.total?'done':(c.bad?'bad':(c.todo?'student':'agency'));
-      o.s = c.ok===c.total?'все документы приняты':c.bad?'документ вернули на переделку':c.todo?`загружено ${c.ok} из ${c.total}`:'куратор проверяет загруженное';
-    }
-    return o;
-  });
-}
-function firstTodo(st){ const all=docList(st); return all.find(k=>st.docs[k]==='rejected')||all.find(k=>st.docs[k]==='not')||null; }
-const NUMCLASS={done:'done',student:'now',bad:'bad',progress:'now',agency:'',locked:'',external:''};
-const ROWCLASS={student:' on',bad:' warn',progress:' on'};
-const STLABEL={done:'Готово',student:'Ждёт ученика',agency:'Ждёт агентство',progress:'Идёт',bad:'Вернули документ',locked:'Закрыт',external:'Ждём третью сторону'};
-
-function scPath(st){
-  const c=counts(st), ss=stages(st), pct=Math.round(c.ok/c.total*100), todo=firstTodo(st);
-  const badKey=docList(st).find(k=>st.docs[k]==='rejected');
-  let turn;
-  if (badKey){
-    turn=`<div class="turn"><div class="eyebrow">Вернули на переделку</div><h3>${esc(DOCS[badKey].n)}</h3><p>${esc(st.rejectNote?.[badKey]||'')}</p>
-      <button class="btn" data-go="doc" data-doc="${badKey}">Загрузить новую версию</button></div>`;
-  } else if (todo){
-    turn=`<div class="turn"><div class="eyebrow">Ваш ход</div><h3>${esc(DOCS[todo].n)}</h3><p>Дедлайн 14 марта, осталось 6 дней</p>
-      <button class="btn" data-go="doc" data-doc="${todo}">Загрузить файл</button></div>`;
-  } else if (c.review){
-    turn=`<div class="turn calm"><div class="eyebrow">Ход куратора</div><h3>Проверяем ${c.review} ${c.review===1?'документ':'документа'}</h3><p>Обычно два рабочих дня. От вас ничего не нужно</p></div>`;
-  } else {
-    turn=`<div class="turn quiet"><div class="eyebrow">Без изменений</div><h3>Досье собрано полностью</h3><p>${esc(st.checked)}. Следующий шаг за агентством</p></div>`;
-  }
-  return `<div class="hero"><div class="who">${esc(st.short)}, поток 2027</div><div class="track">${esc(TRACKS[st.track].chip)}</div>
-      <p class="big">${pct}<span>%</span></p>
-      <p class="cap">${c.ok<c.total?`досье собрано · осталось ${c.total-c.ok} из ${c.total}`:'досье собрано полностью'}</p>
-      <div class="hbar"><i style="width:${pct}%"></i></div></div>
-    ${installHint()}${turn}
-    <p class="eyebrow-lbl">Путь в вуз</p>
-    <div class="list">${ss.map((s,i)=>`
-      <button class="row${ROWCLASS[s.st]||''}${['locked','agency','external'].includes(s.st)?' static':''}" ${s.derive==='docs'?'data-go="docs"':(i===ss.length-1?'data-go="adapt"':'')}>
-        <span class="num ${NUMCLASS[s.st]||''}">${i+1}</span>
-        <span class="rt"><b class="${s.st==='locked'?'mute':''}">${esc(s.t)}</b><span class="${s.st==='bad'?'bad':''}">${esc(s.s||STLABEL[s.st])}</span></span>
-      </button>`).join('')}</div>`;
-}
-const DOCSTATE={accepted:{c:'done',l:'принят'},in_review:{c:'',l:'на проверке'},rejected:{c:'bad',l:'вернули на переделку'},not:{c:'now',l:'ждём файл'}};
-function scDocs(st){
-  const all=docList(st), c=counts(st); let i=0;
-  const group=(title,keys)=>keys.length?`<p class="eyebrow-lbl">${title}</p><div class="list">${keys.map(k=>{
-    const s=st.docs[k], d=DOCSTATE[s]; i++;
-    return `<button class="row${s==='rejected'?' warn':s==='not'?' on':''}" data-go="doc" data-doc="${k}"><span class="num ${d.c}">${i}</span>
-      <span class="rt"><b>${esc(DOCS[k].n)}</b><span class="${s==='rejected'?'bad':''}">${d.l}</span></span></button>`;}).join('')}</div>`:'';
-  return `<h2 class="sc">Документы</h2><p class="sub">${c.ok} из ${c.total} принято куратором</p>
-    ${group('Вернули на переделку',all.filter(k=>st.docs[k]==='rejected'))}${group('Ждём от вас',all.filter(k=>st.docs[k]==='not'))}
-    ${group('На проверке',all.filter(k=>st.docs[k]==='in_review'))}${group('Принято',all.filter(k=>st.docs[k]==='accepted'))}`;
-}
-function scDoc(st){
-  const k=state.doc, d=DOCS[k], s=st.docs[k];
-  const chip={accepted:'<span class="chip mint">Принят куратором</span>',in_review:'<span class="chip">На проверке</span>',
-    rejected:'<span class="chip pop">Вернули на переделку</span>',not:'<span class="chip brand">До 14 марта · осталось 6 дней</span>'}[s];
-  const reason=s==='rejected'?`<div class="turn"><div class="eyebrow">Что не так</div><h3 style="font-size:17px;line-height:1.3">${esc(st.rejectNote?.[k]||'')}</h3><p>Куратор Мохизода</p></div>`:'';
-  const sample=(s==='not'||s==='rejected')?`<p class="eyebrow-lbl">Как должен выглядеть скан</p><div class="cover">Образец правильного скана</div>`:'';
-  const reqs=(s==='not'||s==='rejected')?`<div class="list">${d.req.map((r,n)=>`<div class="row static"><span class="num">${n+1}</span><span class="rt"><b style="font-weight:500;font-size:14px">${esc(r)}</b></span></div>`).join('')}</div>`:'';
-  const act=s==='not'?`<button class="btn" data-upload="${k}">Загрузить файл</button><button class="btn line" data-upload="${k}" data-cam="1">Сфотографировать</button>`
-    :s==='rejected'?`<button class="btn" data-upload="${k}">Загрузить новую версию</button>`
-    :s==='in_review'?`<button class="btn" disabled>Файл у куратора</button>`:'';
-  const note=s==='rejected'?'Предыдущая версия сохраняется. Дедлайн 14 марта не сдвигается.':s==='in_review'?'Куратор проверяет в течение двух рабочих дней.'
-    :s==='accepted'?'Документ принят. Менять его больше не нужно.':'Куратор проверит за два рабочих дня. Если что-то не так, вернём с объяснением, что поправить.';
-  return `<button class="back" data-go="docs">← Документы</button><h2 class="sc">${esc(d.n)}</h2><div style="height:6px"></div>${chip}${reason}${sample}${reqs}${act}<p class="note">${note}</p>`;
-}
-function scUni(st){
-  const u=UNI[st.uni];
-  return `<h2 class="sc">${esc(u.n)}</h2><p class="sub">${esc(u.city)} · ${esc(u.fac)}</p><div class="cover">Фото кампуса</div>
-    <div class="turn calm"><div class="eyebrow">Статус заявки</div><h3>${esc(u.app)}</h3><p>${esc(u.appNote)} · ${esc(st.checked)}</p></div>
-    <div class="grid2">${[['Язык обучения',u.lang],['Срок подачи',u.dl],['Стоимость',u.cost],['Общежитие',u.dorm]].map(([a,b])=>`<div class="kv"><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('')}</div>`;
-}
-function scLessons(st){
-  if (!st.group) return `<h2 class="sc">Словацкий</h2><p class="sub">Тариф без языкового курса</p>
-    <div class="card"><b>Занятия не входят в ваш тариф</b><span style="display:block;font-size:13.5px;color:var(--muted);margin-top:4px">Захотите добавить курс — напишите куратору, пересчитаем и подключим группу.</span></div>`;
-  const g=st.group;
-  return `<h2 class="sc">Словацкий</h2><p class="sub">Группа ${esc(g.n)} · ${esc(g.teacher)}</p>
-    <div class="grid2"><div class="stat"><div class="n">${esc(g.lvl)}</div><div class="l">Уровень сейчас</div></div><div class="stat"><div class="n">${g.streak}</div><div class="l">Дней подряд</div></div></div>
-    <div class="turn calm"><div class="eyebrow">Завтра, 18:00</div><h3>Minulý čas: прошедшее время</h3><p>${esc(g.fmt)} · с собой тетрадь, стр. 44–51</p></div>
-    <p class="eyebrow-lbl">Март · посещено ${esc(g.att)}</p>
-    <div class="list">${LESSONS.map(l=>`<div class="row static"><span class="datebox"><b>${l[0]}</b><span>${l[1]}</span></span><span class="rt"><b>${esc(l[2])}</b><span>${l[3]}</span></span></div>`).join('')}</div>`;
-}
-function scAdapt(st){
-  if (!st.arrived) return `<button class="back" data-go="path">← Путь</button><h2 class="sc">Адаптация в Словакии</h2><p class="sub">Откроется после приезда</p>
-    <div class="card"><b>Два месяца сопровождения включены в тариф</b><span style="display:block;font-size:13.5px;color:var(--muted);margin-top:4px">Чек-лист появится, когда куратор отметит дату въезда.</span></div>`;
-  return `<button class="back" data-go="path">← Путь</button><h2 class="sc">Адаптация в Словакии</h2><p class="sub">Сопровождение включено · осталось 47 дней</p>
-    <div class="turn"><div class="eyebrow">Срочно</div><h3>Регистрация в полиции по делам иностранцев</h3><p>Три рабочих дня с даты въезда. Куратор записал вас на 12 сентября, 10:20</p></div>
-    <p class="eyebrow-lbl">Первые недели</p>
-    <div class="list">${ADAPT.map((a,i)=>`<div class="row static${a.st==='now'?' warn':''}"><span class="num ${a.st==='done'?'done':a.st==='now'?'bad':''}">${i+1}</span><span class="rt"><b>${esc(a.t)}</b><span>${esc(a.s)}</span></span></div>`).join('')}</div>
-    <div class="card" style="display:flex;gap:12px;align-items:center"><span class="num now">К</span><span class="rt"><b>Куратор в Банска-Бистрице</b><span>отвечает до 20:00 по местному</span></span></div>`;
-}
-
-let deferredPrompt=null;
-const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone===true;
-function installHint(){
-  if (standalone()) return '';
-  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
-  if (deferredPrompt) return `<div class="install">Установить приложение на телефон<button class="mini" data-install="1">Установить</button></div>`;
-  if (ios) return `<div class="install">Чтобы установить: Поделиться ⬆︎ → «На экран „Домой“»</div>`;
-  return '';
-}
-
-const TABS=[['path','Путь'],['docs','Документы'],['uni','Мой вуз'],['lessons','Словацкий']];
-function renderPhone(){
-  const st=S();
-  const body={path:scPath,docs:scDocs,doc:scDoc,uni:scUni,lessons:scLessons,adapt:scAdapt}[state.screen]||scPath;
-  $('screen').innerHTML=body(st);
-  $('tabs').innerHTML=TABS.map(([k,l])=>{
-    const on=state.screen===k||(state.screen==='doc'&&k==='docs')||(state.screen==='adapt'&&k==='path');
-    return `<button type="button" data-go="${k}" aria-pressed="${on}"><span class="dotico"></span>${l}</button>`;}).join('');
-}
-function renderConsole(){
-  if (state.role==='student'){
-    const st=S();
-    $('console').innerHTML=`<div class="panel"><h3>Как пользоваться</h3>
-      <p class="hint">Открыт кабинет: ${esc(st.name)}, ${esc(TRACKS[st.track].name)}. Загрузите документ слева, переключитесь вверху на «Куратор» — он появится в очереди проверки. Верните с причиной или примите — ученик увидит это у себя.</p></div>`;
-    return;
-  }
-  const queue=[];
-  students.forEach(st=>docList(st).forEach(k=>{ if(st.docs[k]==='in_review') queue.push({st,k}); }));
-  const rows=students.map(st=>{
-    const ss=stages(st), idx=ss.findIndex(s=>s.st!=='done'), cur=ss[idx<0?ss.length-1:idx], c=counts(st);
-    const opts=['student','agency','progress','external','done'].map(v=>`<option value="${v}"${cur.st===v?' selected':''}>${STLABEL[v]}</option>`).join('');
-    return `<div class="srow"><div><b>${esc(st.name)}</b><small>${esc(TRACKS[st.track].name)} · документы ${c.ok} из ${c.total}</small></div>
-      <div>${esc(cur.t)}<small>${cur.derive==='docs'?'считается из документов':'статус меняется здесь'}</small></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-        ${cur.derive==='docs'?`<span class="chip ${c.bad?'pop':c.todo?'brand':''}">${esc(cur.s)}</span>`:`<select data-stage="${st.id}" data-idx="${idx}">${opts}</select>`}
-        <button class="mini line" data-open="${st.id}">Открыть</button></div></div>`;}).join('');
-  const qhtml=queue.length?queue.map(({st,k})=>`<div class="q"><div><b style="font-size:15px;font-weight:600">${esc(DOCS[k].n)}</b>
-      <small style="display:block;font-size:12.5px;color:var(--muted);margin-top:2px">${esc(st.name)}</small></div>
-      <div class="q-act"><select data-reason="${st.id}:${k}">${REASONS.map((r,i)=>`<option value="${i}">${esc(r.slice(0,40))}…</option>`).join('')}</select>
-        <button class="mini warn" data-reject="${st.id}:${k}">Вернуть</button><button class="mini" data-accept="${st.id}:${k}">Принять</button></div></div>`).join('')
-    :`<p class="empty">Очередь пуста. Загрузите документ из кабинета ученика — он появится здесь.</p>`;
-  $('console').innerHTML=`<div class="panel"><h3>Очередь проверки${queue.length?` · ${queue.length}`:''}</h3>
-      <p class="hint">Всё, что загрузили ученики. Причина возврата уходит ученику дословно.</p>${qhtml}</div>
-    <div class="panel"><h3>Поток 2027</h3><p class="hint">Статус меняется прямо в строке.</p>${rows}</div>`;
-}
-function render(){
-  const st=S(); state.sid=st.id;
-  if (state.screen==='doc'&&(!state.doc||!(state.doc in st.docs))) state.screen='docs';
-  document.body.className=state.role;
-  renderPhone(); renderConsole();
-  $('who').value=String(state.sid);
-  document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.role===state.role)));
-  save();
-}
-$('who').innerHTML=students.map(s=>`<option value="${s.id}">${esc(s.name)} — ${esc(TRACKS[s.track].chip)}</option>`).join('');
-$('who').addEventListener('change',e=>{ state.sid=Number(e.target.value); state.screen='path'; render(); });
-document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>{ state.role=b.dataset.role; render(); scrollTo(0,0); }));
-const sheet=(open)=>{ $('sheet').hidden=!open; $('sheetBg').hidden=!open; };
-$('openSettings').addEventListener('click',()=>sheet(true));
-$('closeSettings').addEventListener('click',()=>sheet(false));
-$('sheetBg').addEventListener('click',()=>sheet(false));
-$('reset').addEventListener('click',()=>{ students=seed(); state={role:state.role,sid:1,screen:'path',doc:null}; render(); sheet(false); toast('Демо-данные сброшены'); });
-
-document.addEventListener('click',e=>{
-  const ins=e.target.closest('[data-install]');
-  if (ins&&deferredPrompt){ deferredPrompt.prompt(); deferredPrompt.userChoice.finally(()=>{deferredPrompt=null; render();}); return; }
-  const go=e.target.closest('[data-go]');
-  if (go){ const k=go.dataset.go; if(k==='doc'){state.doc=go.dataset.doc; state.screen='doc';} else state.screen=k; render(); scrollTo(0,0); $('screen').scrollTop=0; return; }
-  const up=e.target.closest('[data-upload]');
-  if (up){
-    const k=up.dataset.upload, inp=document.createElement('input');
-    inp.type='file'; inp.accept='image/*,application/pdf'; if(up.dataset.cam) inp.capture='environment';
-    inp.onchange=()=>{ if(!inp.files.length) return; const st=S(); st.docs[k]='in_review'; if(st.rejectNote) delete st.rejectNote[k];
-      state.screen='docs'; render(); toast('Файл отправлен куратору'); };
-    inp.click(); return;
-  }
-  const ac=e.target.closest('[data-accept]');
-  if (ac){ const [id,k]=ac.dataset.accept.split(':'); students.find(s=>s.id===Number(id)).docs[k]='accepted'; render(); toast(`${DOCS[k].n} — принят`); return; }
-  const rj=e.target.closest('[data-reject]');
-  if (rj){ const [id,k]=rj.dataset.reject.split(':'); const st=students.find(s=>s.id===Number(id));
-    const sel=document.querySelector(`[data-reason="${id}:${k}"]`); st.rejectNote=st.rejectNote||{}; st.rejectNote[k]=REASONS[Number(sel.value)];
-    st.docs[k]='rejected'; render(); toast(`${DOCS[k].n} — возвращён с причиной`); return; }
-  const op=e.target.closest('[data-open]');
-  if (op){ state.sid=Number(op.dataset.open); state.role='student'; state.screen='path'; render(); scrollTo(0,0); }
-});
-document.addEventListener('change',e=>{
-  const sel=e.target.closest('[data-stage]'); if(!sel) return;
-  const st=students.find(s=>s.id===Number(sel.dataset.stage)); const idx=Number(sel.dataset.idx);
-  if (idx>=0){ st.stageOverride=st.stageOverride||{}; st.stageOverride[idx]=sel.value; render(); toast(`${st.short}: статус обновлён`); }
-});
-addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); deferredPrompt=e; render(); });
-if ('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
-render();
-</script>
+<noscript><p style="padding:16px">Для кабинета нужен включённый JavaScript.</p></noscript>
+<script src="config.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
