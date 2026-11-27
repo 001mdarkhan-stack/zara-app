@@ -84,6 +84,13 @@ const STAGE_STATUSES = ['progress','student','agency','external','done'];
 const DOCSTATE = {accepted:{c:'done',l:'принят'},review:{c:'',l:'на проверке'},returned:{c:'bad',l:'вернули на переделку'},missing:{c:'now',l:'ждём файл'}};
 const ROLE_LABEL = {admin:'админ', curator:'куратор', student:'ученик'};
 const TABS = [['home','Главная'],['unis','Вузы'],['path','Мой путь'],['me','Профиль']];
+const TAB_ICO = {
+  home:'<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/>',
+  unis:'<path d="M2 9 12 4l10 5-10 5L2 9Z"/><path d="M6 11v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/><path d="M22 9v6"/>',
+  path:'<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h8.5a3.5 3.5 0 0 0 0-7h-9a3.5 3.5 0 0 1 0-7H16"/>',
+  me:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>'
+};
+const tabIco = k => `<svg class="tabico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TAB_ICO[k]}</svg>`;
 const TAB_OF = {home:'home', article:'home', news:'home', useful:'home', unis:'unis', unidetail:'unis', path:'path', docs:'path', doc:'path', uni:'path', lessons:'path', adapt:'path', me:'me'};
 const PATH_SUB = [['path','Этапы'],['docs','Документы'],['uni','Мой вуз'],['lessons','Словацкий']];
 
@@ -407,7 +414,7 @@ function renderPhone(){
   $('screen').innerHTML = (TAB_OF[state.screen]==='path' ? subnav() : '') + body(st);
   $('tabs').innerHTML = TABS.map(([k,l])=>{
     const on = (TAB_OF[state.screen]||'home') === k;
-    return `<button type="button" data-go="${k}" aria-pressed="${on}"><span class="dotico"></span>${l}</button>`;}).join('');
+    return `<button type="button" data-go="${k}" aria-pressed="${on}">${tabIco(k)}<span>${l}</span></button>`;}).join('');
 }
 
 // Сохраняем введённое в формах консоли между перерисовками (реалтайм перерисовывает экран).
