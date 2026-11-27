@@ -8,7 +8,7 @@
 
 const CFG = window.ZARA_CONFIG || {};
 const SB_JS = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js';
-const DEMO = new URLSearchParams(location.search).get('demo') === '1';
+const DEMO = ['1','student','curator'].includes(new URLSearchParams(location.search).get('demo'));
 const MAX_FILE = 10 * 1024 * 1024;
 
 /* ------------------------------------------------------------------ справочники */
@@ -645,9 +645,10 @@ function fromV1(o){
 const demo = {
   data: null,
   load(){
-    try{ const d = JSON.parse(localStorage.getItem(DEMO_KEY)); if (d && Array.isArray(d.students)) return (this.data = d); }catch(e){}
+    const forceAs = (new URLSearchParams(location.search).get('demo')==='student') ? 'demo-1' : (new URLSearchParams(location.search).get('demo')==='curator' ? 'curator' : null);
+    try{ const d = JSON.parse(localStorage.getItem(DEMO_KEY)); if (d && Array.isArray(d.students)){ if (forceAs){ d.as = forceAs; } this.data = d; if (forceAs) this.save(); return d; } }catch(e){}
     let v1 = null; try{ const o = JSON.parse(localStorage.getItem(DEMO_OLD_KEY)); if (o && Array.isArray(o.students)) v1 = o.students; }catch(e){}
-    this.data = {students:(v1 || v1Seed()).map(fromV1), as:'curator'};
+    this.data = {students:(v1 || v1Seed()).map(fromV1), as:forceAs || 'demo-1'};
     this.save(); return this.data;
   },
   save(){ try{ localStorage.setItem(DEMO_KEY, JSON.stringify(this.data)); }catch(e){} },
@@ -981,7 +982,7 @@ document.addEventListener('click', async e => {
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.id === 'who'){ state.sid = t.value; state.screen = 'path'; state.peek = true; render(); sheet(false); return; }
-  if (t.id === 'demoAs'){ demo.data.as = t.value; demo.save(); state.screen = 'path'; state.peek = false; sheet(false); refresh(); scrollTo(0,0); return; }
+  if (t.id === 'demoAs'){ demo.data.as = t.value; demo.save(); state.screen = t.value.startsWith('demo-') ? 'home' : 'path'; state.peek = false; sheet(false); refresh(); scrollTo(0,0); return; }
   const sg = t.closest('[data-stage]');
   if (sg){ const st = ctx.students.find(s => s.id === sg.dataset.stage); if (!st) return;
     act(sg, async () => { await store().setStage(st.id, Number(sg.value), 'progress'); await refresh(); toast(`${st.short}: этап обновлён`); }); return; }
