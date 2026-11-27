@@ -330,7 +330,7 @@ function artCard(a){
 function curStage(st){ const ss = stages(st); return ss.find(s => s.cur) || ss[Math.min(st.stage||0, ss.length-1)] || {t:''}; }
 function scHome(st){
   const c = counts(st), cur = curStage(st), arts = (FEED.articles||[]);
-  const tiles = [['310–350 €','в месяц на жизнь'],['90–160 €','общежитие при вузе'],['30–60 дней','рассмотрение ВНЖ'],['20 ч','работы в неделю, 200–600 €']];
+  const tiles = [['Бесплатно','учёба в госвузах на словацком'],['B1–B2','нужный уровень словацкого'],['30–60 дней','рассмотрение ВНЖ'],['20 ч','работы в неделю во время учёбы']];
   return `<p class="hello">Привет, ${esc(st.short)}</p><h2 class="sc big">Учёба в Словакии</h2>
     <p class="eyebrow-lbl">Вузы Словакии</p>
     <div class="hscroll">${(FEED.unis||[]).map(u => uniCard(u)).join('')}</div>
