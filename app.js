@@ -67,10 +67,9 @@ const REASONS = [
   'Скан нечитаемый: блики по центру страницы. Снимите при рассеянном свете',
   'Не хватает второй страницы с оценками. Загрузите документ полностью'
 ];
-const UNI = {
-  mb:{n:'Univerzita Mateja Bela', city:'Банска-Бистрица', fac:'Экономический факультет', lang:'словацкий, B2', dl:'до 31 марта', cost:'бесплатно', dorm:'от 90 € / мес'},
-  uk:{n:'Univerzita Komenského', city:'Братислава', fac:'Медицинский факультет', lang:'словацкий, C1', dl:'экзамен 6 июня', cost:'бесплатно', dorm:'от 115 € / мес'}
-};
+const FEED = window.ZARA_FEED || {unis:[], articles:[], useful:{}};
+// Вузы — из ленты (тексты сайта Zara). Ключ = students.university.
+const UNI = Object.fromEntries((FEED.unis||[]).map(u => [u.id, {n:u.short||u.name, city:u.city}]));
 const ADAPT_DEFAULT = [
   {t:'Заселение в общежитие', s:'куратор встретит и заселит', st:'todo'},
   {t:'Регистрация в полиции', s:'три рабочих дня с даты въезда', st:'todo'},
@@ -84,7 +83,9 @@ const STLABEL = {done:'Готово',student:'Ждёт ученика',agency:'�
 const STAGE_STATUSES = ['progress','student','agency','external','done'];
 const DOCSTATE = {accepted:{c:'done',l:'принят'},review:{c:'',l:'на проверке'},returned:{c:'bad',l:'вернули на переделку'},missing:{c:'now',l:'ждём файл'}};
 const ROLE_LABEL = {admin:'админ', curator:'куратор', student:'ученик'};
-const TABS = [['path','Путь'],['docs','Документы'],['uni','Мой вуз'],['lessons','Словацкий']];
+const TABS = [['home','Главная'],['unis','Вузы'],['path','Мой путь'],['me','Профиль']];
+const TAB_OF = {home:'home', article:'home', news:'home', useful:'home', unis:'unis', unidetail:'unis', path:'path', docs:'path', doc:'path', uni:'path', lessons:'path', adapt:'path', me:'me'};
+const PATH_SUB = [['path','Этапы'],['docs','Документы'],['uni','Мой вуз'],['lessons','Словацкий']];
 
 /* ------------------------------------------------------------------ утилиты */
 const $ = id => document.getElementById(id);
@@ -171,7 +172,7 @@ function amoPath(st){
   const cur = ctx.amoStatuses.find(s => Number(s.status_id) === Number(st.amo_status_id));
   return {list, cur:cur || null, curId:Number(st.amo_status_id), curSort: cur ? cur.sort : -Infinity};
 }
-const state = { screen:'path', doc:null, sid:null, peek:false };
+const state = { screen:'home', doc:null, uni:null, art:null, sid:null, peek:false };
 
 const track = st => TRACKS[st.program] || TRACKS.base;
 const docList = st => track(st).docs;
@@ -275,12 +276,13 @@ function scDoc(st){
   return `<button class="back" data-go="docs">← Документы</button><h2 class="sc">${esc(d.n)}</h2><div style="height:6px"></div>${chip}${reason}${sample}${reqs}${act}${view}<p class="note">${note}</p>`;
 }
 function scUni(st){
-  const u=UNI[st.university], x=st.extra||{};
+  const u=(FEED.unis||[]).find(x=>x.id===st.university), x=st.extra||{};
   if (!u) return `<h2 class="sc">Мой вуз</h2><p class="sub">Вуз ещё не выбран</p>
-    <div class="card"><b>Куратор подберёт вуз вместе с вами</b><span style="display:block;font-size:13.5px;color:var(--muted);margin-top:4px">Когда вуз будет выбран, здесь появятся сроки подачи, стоимость и общежитие.</span></div>`;
-  return `<h2 class="sc">${esc(u.n)}</h2><p class="sub">${esc(u.city)} · ${esc(u.fac)}</p><div class="cover">Фото кампуса</div>
+    <div class="card"><b>Куратор подберёт вуз вместе с вами</b><span style="display:block;font-size:13.5px;color:var(--muted);margin-top:4px">А пока посмотрите вузы во вкладке «Вузы».</span></div>
+    <button class="btn line" data-go="unis">Смотреть вузы</button>`;
+  return `<h2 class="sc">${esc(u.short||u.name)}</h2><p class="sub">${esc(u.city||'')}</p>
     <div class="turn calm"><div class="eyebrow">Статус заявки</div><h3>${esc(x.uni_app||'Заявка ещё не подана')}</h3><p>${esc(x.uni_note||'Куратор обновит статус здесь')}${x.checked?' · '+esc(x.checked):''}</p></div>
-    <div class="grid2">${[['Язык обучения',u.lang],['Срок подачи',u.dl],['Стоимость',u.cost],['Общежитие',u.dorm]].map(([a,b])=>`<div class="kv"><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('')}</div>`;
+    ${uniCard(u, true)}`;
 }
 function scLessons(st){
   const g=(st.extra||{}).group, x=st.extra||{};
@@ -310,6 +312,77 @@ function scAdapt(st){
     <div class="card" style="display:flex;gap:12px;align-items:center"><span class="num now">К</span><span class="rt"><b>Куратор${city?' в '+esc(city==='Банска-Бистрица'?'Банска-Бистрице':city==='Братислава'?'Братиславе':city):''}</b><span>отвечает до 20:00 по местному</span></span></div>`;
 }
 
+/* ------------------------------------------------------------------ лента: главная, вузы, статьи, профиль */
+const FREE = () => ((FEED.useful||{}).free||{}).d || '';
+function uniPh(u, cls){
+  const p = (u.photos||[])[0];
+  return p ? `<img class="ph ${cls||''}" src="${esc(p)}" alt="" loading="lazy">`
+    : `<div class="ph ph-none ${cls||''}" aria-hidden="true"><span>${esc((u.short||u.name).split(' ').filter(w=>w.length>3).map(w=>w[0]).slice(0,3).join(''))}</span></div>`;
+}
+function uniCard(u, wide){
+  return `<button class="ucard${wide?' wide':''}" data-go="unidetail" data-uni="${esc(u.id)}">${uniPh(u)}
+    <span class="ub"><b>${esc(u.short||u.name)}</b><span>${esc(u.city||'')}</span><i class="free">Бесплатно на словацком</i></span></button>`;
+}
+function artCard(a){
+  return `<button class="acard" data-go="article" data-art="${esc(a.id)}"><img src="${esc(a.img)}" alt="" loading="lazy">
+    <span><small>${esc(a.date)}</small><b>${esc(a.title)}</b></span></button>`;
+}
+function curStage(st){ const ss = stages(st); return ss.find(s => s.cur) || ss[Math.min(st.stage||0, ss.length-1)] || {t:''}; }
+function scHome(st){
+  const c = counts(st), cur = curStage(st), arts = (FEED.articles||[]);
+  const tiles = [['310–350 €','в месяц на жизнь'],['90–160 €','общежитие при вузе'],['30–60 дней','рассмотрение ВНЖ'],['20 ч','работы в неделю, 200–600 €']];
+  return `<p class="hello">Привет, ${esc(st.short)}</p><h2 class="sc big">Учёба в Словакии</h2>
+    <p class="eyebrow-lbl">Вузы Словакии</p>
+    <div class="hscroll">${(FEED.unis||[]).map(u => uniCard(u)).join('')}</div>
+    <button class="mystage" data-go="path"><span class="num now">${Math.max(1,(st.stage||0)+1)}</span>
+      <span class="rt"><small>Мой этап</small><b>${esc(cur.t)}</b><span>Документы: ${c.ok} из ${c.total} принято${c.bad?' · '+c.bad+' вернули':''}</span></span><span class="go">›</span></button>
+    ${installHint()}
+    <p class="eyebrow-lbl">Полезное</p>
+    <div class="grid2">${tiles.map(([n,l]) => `<button class="stat tap" data-go="useful"><div class="n sm">${esc(n)}</div><div class="l">${esc(l)}</div></button>`).join('')}</div>
+    <p class="eyebrow-lbl">Новости и статьи</p>
+    <div class="alist">${arts.slice(0,6).map(artCard).join('')}</div>
+    ${arts.length>6?`<button class="btn line" data-go="news">Все статьи · ${arts.length}</button>`:''}`;
+}
+function scNews(){ return `<button class="back" data-go="home">← Главная</button><h2 class="sc">Статьи</h2><div class="alist">${(FEED.articles||[]).map(artCard).join('')}</div>`; }
+function scArticle(){
+  const a = (FEED.articles||[]).find(x => x.id === state.art); if (!a) return scNews();
+  return `<button class="back" data-go="home">← Главная</button><img class="hero-img" src="${esc(a.img)}" alt=""><p class="hello">${esc(a.date)}</p>
+    <h2 class="sc">${esc(a.title)}</h2><div class="art">${a.html}</div>`;
+}
+function scUseful(){
+  const u = FEED.useful || {};
+  return `<button class="back" data-go="home">← Главная</button><h2 class="sc">Полезное</h2>
+    ${u.free?`<div class="card"><b>${esc(u.free.t)}</b><span class="cd">${esc(u.free.d)}</span></div>`:''}
+    ${u.visa?`<div class="card"><b>${esc(u.visa.t)}</b><span class="cd">${esc(u.visa.d)}</span></div>`:''}
+    ${u.work?`<div class="card"><b>${esc(u.work.t)}</b><span class="cd">${esc(u.work.d)}</span></div>`:''}
+    <p class="eyebrow-lbl">Вопросы и ответы</p>
+    <div class="faq">${(u.faq||[]).map(([q,a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div>`;
+}
+function scUnis(){ return `<h2 class="sc big">Вузы</h2><p class="sub">${esc(FREE())}</p><div class="ulist">${(FEED.unis||[]).map(u => uniCard(u, true)).join('')}</div>`; }
+function scUniDetail(st){
+  const u = (FEED.unis||[]).find(x => x.id === state.uni); if (!u) return scUnis();
+  const mine = st && st.university === u.id;
+  const ph = (u.photos||[]).length ? `<div class="hscroll gal">${u.photos.map(p => `<img src="${esc(p)}" alt="" loading="lazy">`).join('')}</div>` : uniPh(u, 'hero-ph');
+  return `<button class="back" data-go="unis">← Вузы</button>${ph}
+    <h2 class="sc">${esc(u.name)}</h2><p class="sub">${esc(u.city||'')}</p>
+    <div class="chips"><span class="chip mint">Бесплатно на словацком (B1–B2)</span>${mine?'<span class="chip brand">Мой вуз</span>':''}</div>
+    ${u.lead?`<p class="lead">${esc(u.lead)}</p>`:''}${u.about?`<p class="sub">${esc(u.about)}</p>`:''}
+    ${(u.facts||[]).length?`<div class="grid2">${u.facts.map(f => `<div class="stat"><div class="n sm">${esc(f.n)}</div><div class="l">${esc(f.t)}</div><div class="d">${esc(f.d)}</div></div>`).join('')}</div>`:''}
+    ${(u.faculties||[]).length?`<p class="eyebrow-lbl">${esc(u.faculties_title||'Направления')}</p><div class="list">${u.faculties.map((f,i) => `<div class="row static"><span class="num">${i+1}</span><span class="rt"><b>${esc(f.t)}</b><span>${esc(f.d)}</span></span></div>`).join('')}</div>`:''}
+    ${(u.cards||[]).map(c => `<div class="card"><b>${esc(c.t)}</b><span class="cd">${esc(c.d)}</span></div>`).join('')}
+    ${u.zara?`<div class="turn calm"><div class="eyebrow">Zara в этом вузе</div><h3>${esc(u.zara.t)}</h3><p>${esc(u.zara.d)}</p></div>`:''}
+    ${u.html?`<p class="eyebrow-lbl">Из обзора Zara</p><div class="art">${u.html}</div>`:''}`;
+}
+function scMe(st){
+  return `<h2 class="sc big">Профиль</h2>
+    <div class="card"><b>${esc(st.full_name)}</b><span class="cd">${esc(track(st).chip)}</span></div>
+    <div class="card cur"><span class="num now">К</span><span class="rt"><b>Ваш куратор${st.curator_name?': '+esc(st.curator_name):''}</b><span>Ведёт ваши документы и поступление</span></span></div>
+    ${installHint()}
+    <button class="btn line" data-go="useful">Вопросы и ответы</button>
+    <button class="btn line" type="button" id="openSettings2">Настройки и выход</button>`;
+}
+function subnav(){ return `<div class="seg">${PATH_SUB.map(([k,l]) => `<button data-go="${k}" aria-pressed="${state.screen===k||(state.screen==='doc'&&k==='docs')||(state.screen==='adapt'&&k==='path')}">${l}</button>`).join('')}</div>`; }
+
 /* ------------------------------------------------------------------ установка PWA */
 let deferredPrompt = null;
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -329,10 +402,11 @@ function renderPhone(){
     $('tabs').innerHTML = ''; return;
   }
   if (state.screen==='doc' && (!state.doc || !docList(st).includes(state.doc))) state.screen='docs';
-  const body = {path:scPath,docs:scDocs,doc:scDoc,uni:scUni,lessons:scLessons,adapt:scAdapt}[state.screen] || scPath;
-  $('screen').innerHTML = body(st);
+  const body = {home:scHome,news:scNews,article:scArticle,useful:scUseful,unis:scUnis,unidetail:scUniDetail,me:scMe,
+    path:scPath,docs:scDocs,doc:scDoc,uni:scUni,lessons:scLessons,adapt:scAdapt}[state.screen] || scHome;
+  $('screen').innerHTML = (TAB_OF[state.screen]==='path' ? subnav() : '') + body(st);
   $('tabs').innerHTML = TABS.map(([k,l])=>{
-    const on = state.screen===k || (state.screen==='doc'&&k==='docs') || (state.screen==='adapt'&&k==='path');
+    const on = (TAB_OF[state.screen]||'home') === k;
     return `<button type="button" data-go="${k}" aria-pressed="${on}"><span class="dotico"></span>${l}</button>`;}).join('');
 }
 
@@ -814,7 +888,7 @@ function showInvite(name, phone, code){
 
 document.addEventListener('click', async e => {
   const t = e.target;
-  if (t.closest('#openSettings')){ openSheet(); return; }
+  if (t.closest('#openSettings') || t.closest('#openSettings2')){ openSheet(); return; }
   if (t.closest('#closeSettings') || t.closest('#sheetBg')){ sheet(false); return; }
   if (t.closest('#backBtn')){ state.peek = false; render(); scrollTo(0,0); return; }
   if (t.closest('#logout')){
@@ -845,7 +919,8 @@ document.addEventListener('click', async e => {
   const ins = t.closest('[data-install]');
   if (ins && deferredPrompt){ deferredPrompt.prompt(); deferredPrompt.userChoice.finally(() => { deferredPrompt = null; render(); }); return; }
   const go = t.closest('[data-go]');
-  if (go){ const k = go.dataset.go; if (k === 'doc'){ state.doc = go.dataset.doc; state.screen = 'doc'; } else state.screen = k; render(); scrollTo(0,0); $('screen').scrollTop = 0; return; }
+  if (go){ const k = go.dataset.go; if (k === 'doc'){ state.doc = go.dataset.doc; state.screen = 'doc'; }
+    else { if (go.dataset.uni) state.uni = go.dataset.uni; if (go.dataset.art) state.art = go.dataset.art; state.screen = k; } render(); scrollTo(0,0); $('screen').scrollTop = 0; return; }
 
   const up = t.closest('[data-upload]');
   if (up){

@@ -1,10 +1,10 @@
 /* Zara — service worker v2.
  * Cache-first только для оболочки приложения (свои статичные файлы) и версионированных CDN-файлов.
  * Запросы к Supabase (API, Auth, Storage, Realtime) и всё остальное НЕ перехватываются и не кэшируются.
- * После правки index.html / app.js / config.js поднимите версию: zara-app-v6 → zara-app-v7.
+ * После правки index.html / app.js / config.js поднимите версию: zara-app-v7 → zara-app-v8.
  */
-const C = 'zara-app-v6';
-const SHELL = ['./', './index.html', './app.js', './config.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-180.png'];
+const C = 'zara-app-v7';
+const SHELL = ['./', './index.html', './app.js', './config.js', './feed.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-180.png'];
 const CDN = ['cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 
 self.addEventListener('install', e => {
