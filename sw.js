@@ -1,14 +1,15 @@
 /* Zara — service worker v2.
  * Cache-first только для оболочки приложения (свои статичные файлы) и версионированных CDN-файлов.
  * Запросы к Supabase (API, Auth, Storage, Realtime) и всё остальное НЕ перехватываются и не кэшируются.
- * После правки index.html / app.js / config.js поднимите версию: zara-app-v5 → zara-app-v6.
+ * После правки index.html / app.js / config.js поднимите версию: zara-app-v6 → zara-app-v7.
  */
-const C = 'zara-app-v5';
+const C = 'zara-app-v6';
 const SHELL = ['./', './index.html', './app.js', './config.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-180.png'];
 const CDN = ['cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(C).then(c => c.addAll(SHELL)));
+  // cache:'reload' — мимо HTTP-кэша браузера (GitHub Pages отдаёт max-age=600), иначе новая версия может собраться из старых файлов.
+  e.waitUntil(caches.open(C).then(c => c.addAll(SHELL.map(u => new Request(u, {cache:'reload'})))));
   self.skipWaiting();
 });
 self.addEventListener('activate', e => {
@@ -26,7 +27,7 @@ self.addEventListener('fetch', e => {
   // Свои файлы: ответ из кэша сразу, в фоне обновляем кэш (новая версия — со следующего открытия).
   if (url.origin === location.origin) {
     const key = req.mode === 'navigate' ? new Request(url.origin + url.pathname) : req;
-    const net = fetch(req).then(res => {
+    const net = fetch(req, {cache:'no-cache'}).then(res => {
       if (res.ok) { const cp = res.clone(); caches.open(C).then(c => c.put(key, cp)); }
       return res;
     });
