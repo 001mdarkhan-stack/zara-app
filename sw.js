@@ -1,9 +1,9 @@
 /* Zara — service worker v2.
  * Cache-first только для оболочки приложения (свои статичные файлы) и версионированных CDN-файлов.
  * Запросы к Supabase (API, Auth, Storage, Realtime) и всё остальное НЕ перехватываются и не кэшируются.
- * После правки index.html / app.js / config.js поднимите версию: zara-app-v4 → zara-app-v5.
+ * После правки index.html / app.js / config.js поднимите версию: zara-app-v5 → zara-app-v6.
  */
-const C = 'zara-app-v4';
+const C = 'zara-app-v5';
 const SHELL = ['./', './index.html', './app.js', './config.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-180.png'];
 const CDN = ['cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 

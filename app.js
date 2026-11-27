@@ -118,9 +118,17 @@ function errText(e){
   if (/staff_account/.test(m)) return 'Этот аккаунт — сотрудник, его нельзя привязать к ученику.';
   if (/already_accepted/.test(m)) return 'Документ уже принят, менять его не нужно.';
   if (/return_reason_required/.test(m)) return 'Укажите причину возврата.';
-  if (/user_not_found/.test(m)) return 'Пользователь с таким email не найден. Сначала создайте его в Supabase → Authentication → Users.';
+  if (/user_not_found/.test(m)) return 'Пользователь с таким email не найден. Попросите сотрудника зарегистрироваться в приложении (кнопка «Регистрация»).';
   if (/forbidden|row-level security|permission denied/i.test(m)) return 'Нет доступа к этому действию.';
   if (/Invalid login credentials/i.test(m)) return 'Неверный email или пароль.';
+  if (/Email not confirmed/i.test(m)) return 'Админ ещё не подтвердил вашу заявку. Как только подтвердит — войдите снова с этим email и паролем.';
+  if (/already registered|already been registered|user_already_exists/i.test(m)) return 'Этот email уже зарегистрирован. Войдите с ним или нажмите «Забыли пароль?» у администратора.';
+  if (/Password should be|weak_password|at least \d+ characters/i.test(m)) return 'Пароль слишком простой: нужно не меньше 8 символов, буквы и цифры.';
+  if (/not authorized|sending (confirmation|email)|smtp|email rate limit/i.test(m)) return 'Сервер не смог отправить письмо подтверждения. Сообщите администратору — он подтвердит вас вручную.';
+  if (/Unable to validate email|invalid format|email_address_invalid/i.test(m)) return 'Проверьте email: похоже, в нём опечатка.';
+  if (/request_not_found/.test(m)) return 'Заявка не найдена — возможно, её уже обработали. Обновите страницу.';
+  if (/already_staff/.test(m)) return 'Этот человек уже в команде.';
+  if (/amo_user_not_found/.test(m)) return 'Такого пользователя amo нет в списке.';
   if (/anonymous/i.test(m) && /disabled|not enabled/i.test(m)) return 'В Supabase выключен анонимный вход (Authentication → Sign In / Providers → Allow anonymous sign-ins).';
   if (/Failed to fetch|NetworkError|network/i.test(m)) return 'Нет связи с сервером. Проверьте интернет.';
   if (/mime type|not supported/i.test(m)) return 'Этот тип файла не принимается. Нужен PDF, JPG или PNG.';
@@ -149,7 +157,7 @@ async function compressImage(file, max){
 /* ------------------------------------------------------------------ модель */
 // Нормализованный ученик: {id, full_name, short, phone, curator_id, curator_name, stage, stage_status, university, program,
 //   docs_deadline, extra, activated, docs:{type:{id,status,reason,file_path,updated_at}}}
-const ctx = { role:null, me:null, students:[], staff:[], lastInvite:null, amoStatuses:[] };
+const ctx = { role:null, me:null, students:[], staff:[], lastInvite:null, amoStatuses:[], requests:[], amoUsers:[] };
 // amoCRM: воронка кураторов «Операционный отдел». Этапы берутся из amo_statuses (их меняют кураторы в amo).
 const AMO = {domain:'slovakschoolzara.amocrm.ru', pipeline:11233474, skip:[88121754, 143], won:142, lost:143};
 const amoLeadUrl = id => `https://${AMO.domain}/leads/detail/${encodeURIComponent(id)}`;
@@ -393,7 +401,7 @@ function renderConsole(){
       <div class="q-act">${statusSel}${lead}<button class="mini line" data-open="${esc(st.id)}">Открыть</button><button class="mini line" data-invite="${esc(st.id)}">Ссылка</button></div></div>`;
   }).join('') || `<p class="empty">Пока никого. Добавьте ученика выше.</p>`;
 
-  const team = admin ? `<div class="panel"><h3>Команда</h3><p class="hint">Сначала создайте пользователя в Supabase → Authentication → Users (email + пароль), затем назначьте роль здесь.</p>
+  const team = admin ? `<div class="panel"><h3>Команда</h3><p class="hint">Новые кураторы регистрируются сами: кнопка «Регистрация для сотрудников» на экране входа, заявка появится вверху консоли. Форма ниже — сменить роль тому, кто уже зарегистрирован (например, сделать админом).</p>
     ${ctx.staff.map(p=>`<div class="q"><div><b style="font-size:15px;font-weight:600">${esc(p.name||'без имени')}</b><small style="display:block;font-size:12.5px;color:var(--muted)">${ROLE_LABEL[p.role]||p.role}</small></div></div>`).join('')}
     <form id="staffForm" class="form" autocomplete="off">
       <label class="lbl" for="tEmail">Email сотрудника</label><input class="field" id="tEmail" data-k="tEmail" type="email" required placeholder="curator@zara.kz">
@@ -404,7 +412,15 @@ function renderConsole(){
       <button class="btn line" type="submit">Назначить роль</button>
     </form></div>` : '';
 
-  el.innerHTML = `<div class="panel"><h3>Очередь проверки${queue.length?` · ${queue.length}`:''}</h3>
+  const freeAmo = ctx.amoUsers.filter(a => !a.profile_id && a.amo_user_id !== 14173202);
+  const reqs = admin && ctx.requests.length ? `<div class="panel req-panel"><h3>Новые сотрудники · ${ctx.requests.length}</h3>
+    <p class="hint">Зарегистрировались сами и ждут доступа. Одобряйте только тех, кого знаете. Выберите, кто это в amo, — его ученики из amo сразу появятся у него.</p>
+    ${ctx.requests.map(r => { const k = esc(r.user_id); return `<div class="q req"><div style="min-width:0"><b style="font-size:15px;font-weight:600">${esc(r.name||'Без имени')}</b>
+      <small style="display:block;font-size:12.5px;color:var(--muted);word-break:break-all">${esc(r.email)} · ${esc(fmtWhen(r.created_at))}</small></div>
+      <div class="q-act"><select data-amofor="${k}" data-k="amo:${k}" aria-label="Пользователь amo"><option value="">Кто он в amo? (не связывать)</option>${freeAmo.map(a=>`<option value="${esc(a.amo_user_id)}">${esc(a.name)} · amo ${esc(a.amo_user_id)}</option>`).join('')}</select>
+        <button class="mini line" data-reject-staff="${k}">Отклонить</button><button class="mini" data-approve-staff="${k}">Одобрить как куратора</button></div></div>`; }).join('')}</div>` : '';
+
+  el.innerHTML = `${reqs}<div class="panel"><h3>Очередь проверки${queue.length?` · ${queue.length}`:''}</h3>
       <p class="hint">Всё, что загрузили ученики. Причина возврата уходит ученику дословно.</p>${qhtml}</div>
     ${addForm}
     <div class="panel"><h3>Ученики · ${ctx.students.length}</h3><p class="hint">Этап учеников со сделкой в amo меняется в amo (воронка «Операционный отдел») и подтягивается сам. У остальных — прямо в строке. «Ссылка» — выдать новую, если ученик потерял вход.</p>
@@ -449,13 +465,30 @@ function gate(kind, msg){
   else if (kind === 'setup') g.innerHTML = box('Приложение ещё не подключено к базе', 'Заполните SUPABASE_URL и SUPABASE_ANON_KEY в config.js (инструкция — README-НАСТРОЙКА.md).',
       `<a class="btn" href="${esc(demoLink)}" style="text-align:center;text-decoration:none">Открыть демо без сервера</a>`);
   else if (kind === 'login') g.innerHTML = box('Вход для кураторов', 'Ученикам пароль не нужен: откройте личную ссылку, которую прислал куратор.',
-      `<form id="loginForm" class="form"><label class="lbl" for="lEmail">Email</label><input class="field" id="lEmail" type="email" autocomplete="username" required>
+      `<form id="loginForm" class="form"><label class="lbl" for="lEmail">Email</label><input class="field" id="lEmail" type="email" autocomplete="username" inputmode="email" required>
         <label class="lbl" for="lPass">Пароль</label><input class="field" id="lPass" type="password" autocomplete="current-password" required>
-        <button class="btn" type="submit">Войти</button></form>${msg?`<p class="note bad">${esc(msg)}</p>`:''}`) + paste;
+        <button class="btn" type="submit">Войти</button></form>${msg?`<p class="note bad" role="alert">${esc(msg)}</p>`:''}
+        <div class="or"><span>Первый раз здесь?</span></div>
+        <button class="btn line" type="button" data-gate="signup">Регистрация для сотрудников</button>`) + paste;
+  else if (kind === 'signup') g.innerHTML = box('Регистрация сотрудника', 'Для кураторов и команды Zara. После регистрации админ подтвердит доступ — до этого кабинет пустой.',
+      `<form id="signupForm" class="form" autocomplete="on"><label class="lbl" for="sName">Имя и фамилия</label><input class="field" id="sName" autocomplete="name" required minlength="2" maxlength="120" placeholder="Айгерим Касымова">
+        <label class="lbl" for="sEmail">Рабочий email</label><input class="field" id="sEmail" type="email" inputmode="email" autocomplete="username" required placeholder="name@zara.kz">
+        <label class="lbl" for="sPass">Придумайте пароль</label><input class="field" id="sPass" type="password" autocomplete="new-password" required minlength="8" aria-describedby="sPassHint">
+        <p class="note" id="sPassHint" style="margin-top:6px">Не меньше 8 символов, буквы и цифры. Запишите его — он понадобится для входа.</p>
+        <button class="btn" type="submit">Зарегистрироваться</button></form>${msg?`<p class="note bad" role="alert">${esc(msg)}</p>`:''}
+        <button class="btn line" type="button" data-gate="login">У меня уже есть аккаунт</button>`);
+  else if (kind === 'signupDone') g.innerHTML = box('Заявка отправлена', `Аккаунт <b>${esc(msg||'')}</b> создан. Админ проверит заявку и подтвердит доступ — обычно в течение рабочего дня.`,
+      `<ol class="steps"><li>Дождитесь, когда админ подтвердит вас (он увидит заявку в своей консоли).</li><li>Если на почту придёт письмо от Supabase — нажмите ссылку в нём.</li><li>Войдите с этим email и паролем — откроются ваши ученики.</li></ol>
+        <button class="btn" type="button" data-gate="login">Перейти ко входу</button>`);
+  else if (kind === 'pending') g.innerHTML = box('Ждём подтверждения от администратора', `${msg&&msg.name?esc(msg.name)+', з':'З'}аявка на доступ отправлена${msg&&msg.email?' с почты <b>'+esc(msg.email)+'</b>':''}. Как только админ её одобрит, здесь появятся ваши ученики.`,
+      `<div class="wait"><span class="pulse" aria-hidden="true"></span>Заявка на проверке</div>
+        <button class="btn" type="button" id="recheck">Проверить снова</button><button class="btn line" type="button" id="logout">Выйти</button>`);
+  else if (kind === 'rejected') g.innerHTML = box('Доступ не подтверждён', `Админ отклонил заявку${msg&&msg.email?' для <b>'+esc(msg.email)+'</b>':''}. Если это ошибка — напишите администратору Zara.`,
+      `<button class="btn line" type="button" id="logout">Выйти</button>`);
   else if (kind === 'invite') g.innerHTML = box('Ссылка не сработала', esc(msg), `<p class="note">Если у вас уже был открыт кабинет на этом телефоне — просто откройте приложение без ссылки.</p>`) + paste;
   else if (kind === 'unbound') g.innerHTML = box('Доступ по этой ссылке закрыт', 'Куратор выдал новую ссылку, или эта уже не действует. Попросите у куратора новую — откроется ваш кабинет со всеми документами.') + paste;
-  else if (kind === 'norole') g.innerHTML = box('У аккаунта нет роли', `Вы вошли как ${esc(msg||'')}, но админ ещё не назначил вам роль куратора. Попросите админа назначить роль и обновите страницу.`,
-      `<button class="btn line" type="button" id="logout">Выйти</button>`);
+  else if (kind === 'offline') g.innerHTML = box('Нет интернета', 'Приложение открылось, но до сервера не достучаться. Проверьте Wi-Fi или мобильный интернет и нажмите «Обновить».',
+      `<button class="btn" type="button" onclick="location.reload()">Обновить</button>`);
   else g.innerHTML = box('Ошибка', esc(msg || 'Что-то пошло не так'), `<button class="btn" type="button" onclick="location.reload()">Обновить</button>`);
 }
 
@@ -464,7 +497,7 @@ function openSheet(){
   let h = `<h3>${DEMO ? 'Демо-режим' : 'Профиль'}</h3>`;
   if (DEMO){
     h += `<p>Это демо без сервера: данные хранятся только в этом браузере.</p>
-      <label for="demoAs">Войти как</label><select id="demoAs"><option value="curator"${isStaff()?' selected':''}>Куратор</option>
+      <label for="demoAs">Войти как</label><select id="demoAs"><option value="admin"${ctx.role==='admin'?' selected':''}>Админ</option><option value="curator"${ctx.role==='curator'?' selected':''}>Куратор</option><option value="pending"${demo.data.as==='pending'?' selected':''}>Новый сотрудник (ждёт подтверждения)</option>
       ${demo.data.students.map(s=>`<option value="${esc(s.id)}"${!isStaff()&&state.sid===s.id?' selected':''}>Ученик: ${esc(s.full_name)}</option>`).join('')}</select>`;
   } else if (ctx.me){
     h += `<p>${esc(ctx.me.name || '')}${ctx.me.name?' · ':''}${ROLE_LABEL[ctx.role] || 'без роли'}</p>`;
@@ -547,6 +580,9 @@ const demo = {
   reset(){ try{ localStorage.removeItem(DEMO_KEY); }catch(e){} this.data = {students:v1Seed().map(fromV1), as:'curator'}; this.save(); },
   apply(){
     const d = this.data;
+    ctx.requests = []; ctx.amoUsers = [];
+    if (d.as === 'admin'){ ctx.role = 'admin'; ctx.me = {id:'demo-admin', name:'Админ (демо)', role:'admin'}; ctx.students = d.students;
+      ctx.requests = (d.requests || DEMO_REQUESTS).slice(); ctx.amoUsers = DEMO_AMO_USERS; ctx.staff = [ctx.me, {id:'demo-curator', name:'Мохизода', role:'curator'}]; return; }
     if (d.as === 'curator'){ ctx.role = 'curator'; ctx.me = {id:'demo-curator', name:'Мохизода', role:'curator'}; ctx.students = d.students; }
     else { const s = d.students.find(x => x.id === d.as) || d.students[0]; ctx.role = 'student'; ctx.me = {id:'demo-student', name:s.full_name, role:'student'}; ctx.students = [s]; state.sid = s.id; }
     ctx.staff = [ctx.role==='curator' ? ctx.me : {id:'demo-curator', name:'Мохизода', role:'curator'}];
@@ -565,8 +601,14 @@ const demo = {
   },
   async newInvite(){ return randomCode(16); },
   async fileUrl(sid, type){ return demoFiles[sid+'|'+type] || null; },
-  async grantStaff(){ throw new Error('В демо команда не настраивается'); }
+  async grantStaff(){ throw new Error('В демо команда не настраивается'); },
+  async approveStaff(uid){ this.data.requests = (this.data.requests || DEMO_REQUESTS).filter(r => r.user_id !== uid); this.save(); },
+  async rejectStaff(uid){ return this.approveStaff(uid); }
 };
+const DEMO_REQUESTS = [
+  {user_id:'demo-req-1', name:'Дания Серикова', email:'dania@example.com', created_at:new Date(Date.now()-3*36e5).toISOString()},
+  {user_id:'demo-req-2', name:'Ролан Абенов', email:'rolan@example.com', created_at:new Date(Date.now()-26*36e5).toISOString()}];
+const DEMO_AMO_USERS = [{amo_user_id:14198850, name:'Кира'}, {amo_user_id:14277674, name:'Ролан'}, {amo_user_id:14277678, name:'Дания'}];
 
 /* ================================================================== Supabase-хранилище */
 let sb = null, channel = null, reloadTimer = null, lastReload = 0;
@@ -599,7 +641,15 @@ const live = {
     const uid = session.user.id;
     const pr = await sb.from('profiles').select('id,role,name').eq('id', uid).maybeSingle(); if (pr.error) throw pr.error;
     const prof = pr.data;
-    if (!prof) return {state: session.user.is_anonymous ? 'unbound' : 'norole', email: session.user.email};
+    if (!prof){
+      if (session.user.is_anonymous) return {state:'unbound'};
+      // Сотрудник без роли: заявка ждёт админа (или отклонена).
+      const meta = session.user.user_metadata || {};
+      let rq = await sb.from('staff_requests').select('status,name,email').eq('user_id', uid).maybeSingle();
+      let status = rq.data ? rq.data.status : null;
+      if (!status){ const r2 = await sb.rpc('request_staff_access', {p_name: meta.name || ''}); status = r2.error ? 'pending' : r2.data; }
+      return {state: status === 'rejected' ? 'rejected' : 'pending', email: session.user.email, name: (rq.data && rq.data.name) || meta.name || ''};
+    }
     let sq = sb.from('students').select('id,full_name,phone,curator_id,stage,stage_status,university,program,docs_deadline,extra,auth_user_id,created_at,amo_lead_id,amo_status_id,amo_responsible_id,amo_pipeline_id,amo_left_at,amo_synced_at').order('created_at', {ascending:true});
     if (prof.role === 'student') sq = sq.eq('auth_user_id', uid);
     const sr = await sq; if (sr.error) throw sr.error;
@@ -614,10 +664,17 @@ const live = {
     let staff = [], curatorName = '';
     if (prof.role !== 'student'){
       const r = await sb.from('profiles').select('id,name,role').in('role', ['admin','curator']).order('name'); staff = r.data || [];
+    }
+    let requests = [], amoUsers = [];
+    if (prof.role === 'admin'){
+      const q = await sb.from('staff_requests').select('user_id,email,name,status,created_at').eq('status', 'pending').order('created_at');
+      requests = q.error ? [] : (q.data || []);
+      const a = await sb.from('amo_users').select('amo_user_id,name,profile_id').order('name');
+      amoUsers = a.error ? [] : (a.data || []);
     } else if (studs[0].curator_id){
       const r = await sb.from('profiles').select('id,name').eq('id', studs[0].curator_id).maybeSingle(); curatorName = (r.data && r.data.name) || '';
     }
-    return {state:'ok', me:prof, amoStatuses, students:studs.map(s => normLive(s, dr.data || [], curatorName || (staff.find(p => p.id === s.curator_id)||{}).name)), staff};
+    return {state:'ok', me:prof, amoStatuses, requests, amoUsers, students:studs.map(s => normLive(s, dr.data || [], curatorName || (staff.find(p => p.id === s.curator_id)||{}).name)), staff};
   },
   async submitDoc(sid, type, file){
     const ext = file.type === 'application/pdf' ? 'pdf' : file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : /hei[cf]/.test(file.type) ? 'heic' : 'jpg';
@@ -656,26 +713,33 @@ const live = {
     const st = ctx.students.find(s => s.id === sid), p = st && st.docs[type] && st.docs[type].file_path; if (!p) return null;
     const r = await sb.storage.from('docs').createSignedUrl(p, 600); if (r.error) throw r.error; return r.data.signedUrl;
   },
-  async grantStaff(email, role, name){ const r = await sb.rpc('set_staff_role', {p_email:email, p_role:role, p_name:name}); if (r.error) throw r.error; }
+  async grantStaff(email, role, name){ const r = await sb.rpc('set_staff_role', {p_email:email, p_role:role, p_name:name}); if (r.error) throw r.error; },
+  async approveStaff(uid, amo){ const r = await sb.rpc('approve_staff_request', {p_user_id:uid, p_amo_user_id:amo || null, p_name:''}); if (r.error) throw r.error; },
+  async rejectStaff(uid){ const r = await sb.rpc('reject_staff_request', {p_user_id:uid}); if (r.error) throw r.error; }
 };
 const store = () => DEMO ? demo : live;
 
 async function refresh(){
-  if (DEMO){ demo.apply(); render(); return; }
+  if (DEMO){
+    if (demo.data.as === 'pending'){ ctx.role = null; gate('pending', {name:'Дания Серикова', email:'dania@example.com'}); $('openSettings').hidden = false; return; }
+    demo.apply(); render(); return; }
   let res;
-  try{ res = await live.load(); }catch(e){ if (!ctx.role) gate('error', errText(e)); else toast(errText(e)); return; }
+  try{ res = await live.load(); }catch(e){
+    const off = !navigator.onLine || /Failed to fetch|NetworkError|network/i.test(String(e && e.message || e));
+    if (!ctx.role) gate(off ? 'offline' : 'error', errText(e)); else toast(errText(e)); return; }
   lastReload = Date.now();
   if (res.state !== 'ok'){
     unsubscribe(); ctx.role = null; ctx.me = null; ctx.students = [];
     if (ctx.inviteError){ gate('invite', ctx.inviteError); ctx.inviteError = null; return; }
     if (res.state === 'login') gate('login');
-    else if (res.state === 'norole'){ ctx.me = {name:res.email}; gate('norole', res.email); }
+    else if (res.state === 'pending' || res.state === 'rejected'){ ctx.me = {name:res.name, email:res.email}; gate(res.state, res); }
     else gate('unbound');
     return;
   }
   if (ctx.inviteError){ toast('Ссылка уже использована — открыт ваш кабинет', 4000); ctx.inviteError = null; }
   const first = !ctx.role;
   ctx.role = res.me.role; ctx.me = res.me; ctx.students = res.students; ctx.staff = res.staff; ctx.amoStatuses = res.amoStatuses || [];
+  ctx.requests = res.requests || []; ctx.amoUsers = res.amoUsers || [];
   if (ctx.role === 'student') state.sid = ctx.students[0].id;
   render();
   if (first) subscribe();
@@ -703,6 +767,12 @@ async function bootLive(){
   });
   const m = location.hash.match(/invite=([A-Za-z0-9_-]{10,})/);
   if (m) await claimInvite(decodeURIComponent(m[1]));
+  else if (/access_token|error_description|type=signup/.test(location.hash)){
+    // Ссылка из письма подтверждения: токены из адреса не берём, просто просим войти.
+    const confirmed = /type=signup|access_token/.test(location.hash) && !/error/.test(location.hash);
+    history.replaceState(null, '', location.pathname + location.search);
+    if (confirmed) setTimeout(() => toast('Почта подтверждена. Войдите с вашим email и паролем', 5000), 600);
+  }
   await refresh();
   sb.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_OUT'){ unsubscribe(); ctx.role = null; ctx.me = null; ctx.students = []; gate('login'); } });
 }
@@ -748,8 +818,28 @@ document.addEventListener('click', async e => {
   if (t.closest('#closeSettings') || t.closest('#sheetBg')){ sheet(false); return; }
   if (t.closest('#backBtn')){ state.peek = false; render(); scrollTo(0,0); return; }
   if (t.closest('#logout')){
+    if (DEMO){ demo.data.as = 'curator'; demo.save(); sheet(false); refresh(); return; }
     if (ctx.role === 'student' && !confirm('Выйти? Войти снова можно будет только по новой ссылке от куратора.')) return;
     sheet(false); unsubscribe(); if (sb) await sb.auth.signOut(); ctx.role = null; ctx.me = null; gate('login'); return;
+  }
+  const gt = t.closest('[data-gate]');
+  if (gt && !DEMO){ gate(gt.dataset.gate); const f = document.querySelector('#gate input'); if (f) f.focus(); return; }
+  if (t.closest('#recheck')){ act(t.closest('#recheck'), async () => { await refresh(); if (!ctx.role) toast('Пока ждём подтверждения от администратора'); }); return; }
+  const aps = t.closest('[data-approve-staff]');
+  if (aps){
+    const uid = aps.dataset.approveStaff, r = ctx.requests.find(x => x.user_id === uid); if (!r) return;
+    const sel = Array.from(document.querySelectorAll('[data-amofor]')).find(x => x.dataset.amofor === uid);
+    const amo = sel && sel.value ? Number(sel.value) : null, amoName = amo ? (ctx.amoUsers.find(a => a.amo_user_id === amo) || {}).name : '';
+    if (!confirm(`Дать доступ куратора: ${r.name || r.email}?${amoName ? `\nВ amo это: ${amoName}.` : '\nБез связи с amo — учеников назначите вручную.'}`)) return;
+    act(aps, async () => { await store().approveStaff(uid, amo); await refresh(); toast(`${r.name || r.email} — теперь куратор`); });
+    return;
+  }
+  const rjs = t.closest('[data-reject-staff]');
+  if (rjs){
+    const uid = rjs.dataset.rejectStaff, r = ctx.requests.find(x => x.user_id === uid); if (!r) return;
+    if (!confirm(`Отклонить заявку ${r.name || r.email}? Доступа у него не будет.`)) return;
+    act(rjs, async () => { await store().rejectStaff(uid); await refresh(); toast('Заявка отклонена'); });
+    return;
   }
   if (t.closest('#reset')){ demo.reset(); state.screen = 'path'; state.peek = false; ctx.lastInvite = null; sheet(false); refresh(); toast('Демо-данные сброшены'); return; }
   const ins = t.closest('[data-install]');
@@ -834,6 +924,17 @@ document.addEventListener('submit', e => {
       if (r.error) return gate('login', errText(r.error));
       await refresh();
     });
+  } else if (f.id === 'signupForm'){
+    const name = $('sName').value.trim().replace(/\s+/g,' '), email = $('sEmail').value.trim().toLowerCase(), pass = $('sPass').value;
+    if (name.length < 2){ toast('Укажите имя и фамилию'); return; }
+    if (pass.length < 8 || !/\d/.test(pass) || !/[A-Za-zА-Яа-яЁё]/.test(pass)){ gate('signup', 'Пароль: не меньше 8 символов, буквы и цифры.'); $('sName').value = name; $('sEmail').value = email; return; }
+    act(btn, async () => {
+      const r = await sb.auth.signUp({email, password:pass, options:{data:{name}, emailRedirectTo: location.origin + location.pathname}});
+      if (r.error){ gate('signup', errText(r.error)); $('sName').value = name; $('sEmail').value = email; return; }
+      // Supabase не говорит, что email уже занят (защита от перебора): у такого «пользователя» нет identities.
+      if (r.data.user && Array.isArray(r.data.user.identities) && !r.data.user.identities.length){ gate('login', 'Этот email уже зарегистрирован — войдите с ним.'); return; }
+      if (r.data.session) await refresh(); else gate('signupDone', email);
+    });
   } else if (f.id === 'inviteForm'){
     const raw = $('iCode').value.trim(), m = raw.match(/invite=([A-Za-z0-9_-]{10,})/) || raw.match(/^([A-Za-z0-9_-]{10,})$/);
     if (!m){ toast('Не похоже на ссылку-приглашение. Скопируйте ссылку из сообщения куратора целиком.', 4000); return; }
@@ -857,7 +958,17 @@ function onFocus(){ if (!DEMO && ctx.role && Date.now() - lastReload > 5000) sch
 addEventListener('focus', onFocus);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') onFocus(); });
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredPrompt = e; if (ctx.role) render(); });
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+  // Новая версия приложения: тихо перезагружаем страницу один раз, если пользователь ничего не вводит.
+  const hadSW = !!navigator.serviceWorker.controller; let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadSW || reloaded) return;
+    const typing = document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+    if (typing){ toast('Приложение обновлено — новая версия откроется при следующем запуске', 4000); return; }
+    reloaded = true; location.reload();
+  });
+  navigator.serviceWorker.register('sw.js').then(r => r.update()).catch(() => {});
+}
 
 /* ------------------------------------------------------------------ старт */
 if (DEMO){ demo.load(); refresh(); }
