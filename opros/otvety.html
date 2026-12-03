@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ответы о кураторах — Zara</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#33116E">
+<link rel="icon" href="../icon-192.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;700&family=Manrope:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="opros.css?v=1">
+<style>
+.wrap{max-width:980px}
+.hero-in{max-width:980px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.row > *{flex:1 1 180px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:14px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px}
+.stat b{display:block;font:700 24px var(--display)}
+.stat span{color:var(--muted);font-size:13px}
+.cur{display:grid;gap:10px;margin-top:14px}
+.cur-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px}
+.cur-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.cur-head h3{margin:0;font-size:17px}
+.cur-head span{color:var(--muted);font-size:13px;white-space:nowrap}
+.bars{display:grid;grid-template-columns:auto 1fr auto;gap:6px 10px;align-items:center;margin-top:10px;font-size:13.5px}
+.bar{height:8px;background:var(--sunk);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--brand);border-radius:99px}
+.bar i.low{background:var(--pop)}
+.tag{display:inline-block;border-radius:99px;padding:3px 10px;font-size:12.5px;font-weight:700}
+.tag.yes{background:var(--pop-soft);color:var(--pop-ink)}
+.tag.maybe{background:var(--amber-soft);color:var(--amber-ink)}
+.tag.no{background:var(--mint-soft);color:var(--mint-ink)}
+.ans{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:10px}
+.ans-top{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13.5px;color:var(--muted)}
+.ans-top b{color:var(--ink)}
+.scores{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.scores span{background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:4px 8px;font-size:13px}
+.ans p{margin:6px 0 0;white-space:pre-wrap;word-break:break-word}
+.ans p small{display:block;color:var(--muted);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.del{background:none;border:0;color:var(--pop-ink);font-weight:700;font-size:13px;cursor:pointer;padding:6px 0;min-height:36px}
+.section-t{font:700 18px var(--display);margin:26px 0 4px}
+.empty{color:var(--muted);text-align:center;padding:28px 12px}
+@media (min-width:760px){.stats{grid-template-columns:repeat(4,1fr)}.cur{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="hero-in">
+    <div class="brand"><i>Z</i>Zara Agency</div>
+    <h1>Ответы о кураторах</h1>
+    <p>Анонимный опрос студентов. Видят только Дархан и Зара.</p>
+  </div>
+</header>
+<main class="wrap">
+  <section class="card hidden" id="login">
+    <h2 class="q-title">Вход</h2>
+    <p class="q-hint">Та же почта и пароль, что в приложении Zara.</p>
+    <form id="loginForm" style="display:grid;gap:10px">
+      <input type="email" id="lEmail" autocomplete="username" placeholder="Почта" aria-label="Почта" required>
+      <input type="password" id="lPass" autocomplete="current-password" placeholder="Пароль" aria-label="Пароль" required>
+      <button class="btn btn-main" type="submit" id="lBtn">Войти</button>
+    </form>
+    <div class="err hidden" id="lErr" role="alert"></div>
+  </section>
+
+  <section class="card hidden" id="noAccess">
+    <h2 class="q-title">Нет доступа</h2>
+    <p class="q-hint" style="margin:0 0 14px">Ответы видят только Дархан и Зара. Если вы Зара, попросите Дархана добавить вашу почту.</p>
+    <button class="btn btn-ghost" id="outBtn2" type="button">Выйти</button>
+  </section>
+
+  <div class="hidden" id="report">
+    <div class="row" style="margin-top:16px">
+      <select id="fCurator" aria-label="Куратор"></select>
+      <select id="fPeriod" aria-label="Период">
+        <option value="0">За всё время</option>
+        <option value="7">За 7 дней</option>
+        <option value="30">За 30 дней</option>
+      </select>
+    </div>
+    <div class="stats" id="stats"></div>
+    <h2 class="section-t">По кураторам</h2>
+    <div class="cur" id="cur"></div>
+    <h2 class="section-t">Все ответы</h2>
+    <div id="list"></div>
+    <section class="card hidden" id="viewers">
+      <h2 class="q-title">Кто ещё видит ответы</h2>
+      <p class="q-hint">Человек сначала регистрируется в приложении Zara (кнопка «Регистрация»), потом добавьте его почту здесь.</p>
+      <div id="vList"></div>
+      <form id="vForm" class="row" style="margin-top:10px">
+        <input type="email" id="vEmail" placeholder="Почта Зары" aria-label="Почта читателя" required>
+        <button class="btn btn-main" type="submit" style="flex:0 0 auto;padding:0 20px">Дать доступ</button>
+      </form>
+      <div class="err hidden" id="vErr" role="alert"></div>
+    </section>
+    <div class="row" style="margin-top:18px">
+      <button class="btn btn-ghost" id="csvBtn" type="button">Скачать таблицей (CSV)</button>
+      <a class="btn btn-ghost" href="./" target="_blank" rel="noopener">Открыть опрос</a>
+      <button class="btn btn-ghost" id="outBtn" type="button">Выйти</button>
+    </div>
+  </div>
+  <div class="err hidden" id="err" role="alert"></div>
+  <p class="empty" id="loading">Загружаем…</p>
+</main>
+<script src="config.js?v=1"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="otvety.js?v=1"></script>
+</body>
+</html>
