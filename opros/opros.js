@@ -138,7 +138,8 @@ async function submit(ev){
   const err = $('err'); err.classList.add('hidden');
   const miss = validate();
   if (miss.length) {
-    err.textContent = miss.length === 1 ? 'Ответьте ещё на 1 вопрос: он подсвечен.' : 'Ответьте ещё на ' + miss.length + ' вопроса: они подсвечены.';
+    const n = miss.length, w = (n % 10 === 1 && n % 100 !== 11) ? 'вопрос' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)) ? 'вопроса' : 'вопросов';
+    err.textContent = n === 1 ? 'Ответьте ещё на 1 вопрос: он подсвечен.' : 'Ответьте ещё на ' + n + ' ' + w + ': они подсвечены.';
     err.classList.remove('hidden');
     $(miss[0]).scrollIntoView({behavior:'smooth', block:'center'});
     return;
