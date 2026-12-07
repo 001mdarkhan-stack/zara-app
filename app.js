@@ -226,97 +226,146 @@ function deadlineText(st){
   return `Дедлайн ${fmtDate(st.docs_deadline)}, ` + (d > 0 ? 'осталось ' + plural(d,'день','дня','дней') : d === 0 ? 'сегодня последний день' : 'срок прошёл');
 }
 
+/* ------------------------------------------------------------------ иконки и общие детали (редизайн 27.11) */
+const IC = {
+  chev:'<path d="m9 6 6 6-6 6"/>', back:'<path d="m15 6-6 6 6 6"/>', check:'<path d="m5 12.5 4.5 4.5L19 7"/>',
+  lock:'<rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  alert:'<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5"/><path d="M12 16.5h.01"/>',
+  doc:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/>',
+  upload:'<path d="M12 15V4"/><path d="m7 9 5-5 5 5"/><path d="M5 20h14"/>',
+  camera:'<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13.5" r="3.5"/>',
+  eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+  pin:'<path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12Z"/><circle cx="12" cy="9" r="2.5"/>',
+  star:'<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
+  lang:'<path d="M4 5h9"/><path d="M8.5 3v2"/><path d="M11 5c-1 4-3.5 7-7 9"/><path d="M6 9c1.2 2 3 3.6 5 4.5"/><path d="m13 21 4-9 4 9"/><path d="M14.5 18h5"/>',
+  passport:'<rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M9 16.5h6"/>',
+  work:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/><path d="M3 12.5h18"/>',
+  chat:'<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9 7 7M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/>',
+  cal:'<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18"/><path d="M8 3v4M16 3v4"/>',
+  fire:'<path d="M12 22c4 0 7-2.7 7-6.6 0-3.9-3-6.4-4.4-9.4-.9 2-2 3-3.6 3.6C11 6.6 10 4.4 8 2.5 8 7 5 9.6 5 15.4 5 19.3 8 22 12 22Z"/>',
+  plane:'<path d="M10.5 13.5 3 11l18-8-8 18-2.5-7.5Z"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>',
+  book:'<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5Z"/><path d="M4 19a2 2 0 0 1 2-2h13"/>',
+  photo:'<rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-9 8"/>'
+};
+const ic = (k, cls) => `<svg class="ic ${cls||''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]||TAB_ICO[k]||''}</svg>`;
+const initials = n => String(n||'').trim().split(/\s+/).slice(0,2).map(w => w[0]||'').join('').toUpperCase() || 'Z';
+function ring(pct, cls){
+  const p = Math.max(0, Math.min(100, pct||0));
+  return `<span class="ring ${cls||''}" role="img" aria-label="${p}%"><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="rb" cx="18" cy="18" r="15.5"/><circle class="rf" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="${p} 100"/></svg><b>${p}<small>%</small></b></span>`;
+}
+const backBtn = (to, label) => `<button class="back" data-go="${to}">${ic('back')}<span>${esc(label)}</span></button>`;
+const sec = (title, more) => `<div class="sec"><h3>${esc(title)}</h3>${more||''}</div>`;
+const emptyBox = (icon, title, text, extra) => `<div class="emptyc"><span class="eb">${ic(icon)}</span><b>${esc(title)}</b><span>${text}</span>${extra||''}</div>`;
+// статус этапа → кружок на таймлайне
+function stDot(s, i){
+  if (s.st === 'done') return ic('check');
+  if (s.st === 'bad') return ic('alert');
+  if (s.st === 'locked') return ic('lock', 'sm');
+  if (s.st === 'agency' || s.st === 'external') return ic('clock', 'sm');
+  return String(i + 1);
+}
+// статус документа → цветная плашка
+const DOCPILL = {accepted:['ok','check','Принят'], review:['rev','clock','На проверке'], returned:['bad','alert','Переделать'], missing:['wait','upload','Ждём файл']};
+const docPill = s => { const p = DOCPILL[s] || DOCPILL.missing; return `<span class="pill p-${p[0]}">${ic(p[1])}${p[2]}</span>`; };
+
 /* ------------------------------------------------------------------ экраны ученика */
 function scPath(st){
   const c=counts(st), ss=stages(st), pct=Math.round(c.ok/c.total*100), todo=firstTodo(st), x=st.extra||{};
   const badKey = docList(st).find(k=>dstat(st,k)==='returned');
   let turn;
   if (badKey){
-    turn=`<div class="turn"><div class="eyebrow">Вернули на переделку</div><h3>${esc(DOCS[badKey].n)}</h3><p>${esc(st.docs[badKey].reason||'')}</p>
-      <button class="btn" data-go="doc" data-doc="${badKey}">Загрузить новую версию</button></div>`;
+    turn=`<div class="turn"><div class="eyebrow">${ic('alert')}Вернули на переделку</div><h3>${esc(DOCS[badKey].n)}</h3><p>${esc(st.docs[badKey].reason||'')}</p>
+      <button class="btn" data-go="doc" data-doc="${badKey}">${ic('upload')}Загрузить новую версию</button></div>`;
   } else if (todo){
-    turn=`<div class="turn"><div class="eyebrow">Ваш ход</div><h3>${esc(DOCS[todo].n)}</h3><p>${esc(deadlineText(st) || 'Куратор проверит за два рабочих дня')}</p>
-      <button class="btn" data-go="doc" data-doc="${todo}">Загрузить файл</button></div>`;
+    turn=`<div class="turn"><div class="eyebrow">${ic('upload')}Ваш ход</div><h3>${esc(DOCS[todo].n)}</h3><p>${esc(deadlineText(st) || 'Куратор проверит за два рабочих дня')}</p>
+      <button class="btn" data-go="doc" data-doc="${todo}">${ic('upload')}Загрузить файл</button></div>`;
   } else if (c.review){
-    turn=`<div class="turn calm"><div class="eyebrow">Ход куратора</div><h3>Проверяем ${plural(c.review,'документ','документа','документов')}</h3><p>Обычно два рабочих дня. От вас ничего не нужно</p></div>`;
+    turn=`<div class="turn calm"><div class="eyebrow">${ic('clock')}Ход куратора</div><h3>Проверяем ${plural(c.review,'документ','документа','документов')}</h3><p>Обычно два рабочих дня. От вас ничего не нужно</p></div>`;
   } else {
-    turn=`<div class="turn quiet"><div class="eyebrow">Без изменений</div><h3>Досье собрано полностью</h3><p>${esc(x.checked ? x.checked+'. ' : '')}Следующий шаг за агентством</p></div>`;
+    turn=`<div class="turn quiet"><div class="eyebrow">${ic('check')}Без изменений</div><h3>Досье собрано полностью</h3><p>${esc(x.checked ? x.checked+'. ' : '')}Следующий шаг за агентством</p></div>`;
   }
-  return `<div class="hero"><div class="who">${esc(st.short)}, поток ${esc(x.cohort||'2027')}</div><div class="track">${esc(track(st).chip)}</div>
-      <p class="big">${pct}<span>%</span></p>
-      <p class="cap">${c.ok<c.total?`досье собрано · осталось ${c.total-c.ok} из ${c.total}`:'досье собрано полностью'}</p>
-      <div class="hbar"><i style="width:${pct}%"></i></div></div>
+  return `<div class="hero"><div class="hero-row">${ring(pct,'lg')}<div class="hero-tx"><div class="who">${esc(st.short)}, поток ${esc(x.cohort||'2027')}</div>
+      <b class="h-t">${c.ok<c.total?'Досье собирается':'Досье собрано'}</b>
+      <p class="cap">${c.ok<c.total?`принято ${c.ok} из ${c.total} · осталось ${c.total-c.ok}`:'все документы приняты'}</p></div></div>
+      <span class="track">${ic('unis')}${esc(track(st).chip)}</span></div>
     ${installHint()}${turn}
-    <p class="eyebrow-lbl">Путь в вуз</p>
-    <div class="list">${ss.map((s,i)=>`
-      <button class="row${ROWCLASS[s.st]||''}${['locked','agency','external'].includes(s.st)?' static':''}" ${s.derive==='docs'?'data-go="docs"':(i===ss.length-1&&!s.amo?'data-go="adapt"':'')}>
-        <span class="num ${NUMCLASS[s.st]||''}">${i+1}</span>
-        <span class="rt"><b class="${s.st==='locked'?'mute':''}">${esc(s.t)}</b><span class="${s.st==='bad'?'bad':''}">${esc(s.s||STLABEL[s.st])}</span></span>
-      </button>`).join('')}</div>`;
+    ${sec('Путь в вуз', `<span class="cnt">${ss.filter(s=>s.st==='done').length} из ${ss.length}</span>`)}
+    <div class="tl">${ss.map((s,i)=>{
+      const go = s.derive==='docs' ? 'data-go="docs"' : (i===ss.length-1&&!s.amo ? 'data-go="adapt"' : '');
+      const stat = ['locked','agency','external'].includes(s.st) && !go;
+      return `<button class="tl-item st-${s.st}${stat?' static':''}" ${go}>
+        <span class="tl-dot">${stDot(s,i)}</span>
+        <span class="rt"><b>${esc(s.t)}</b><span class="tl-s">${esc(s.s||STLABEL[s.st])}</span></span>${go?ic('chev','chev'):''}
+      </button>`;}).join('')}</div>`;
 }
 function scDocs(st){
-  const all=docList(st), c=counts(st); let i=0;
-  const group=(title,keys)=>keys.length?`<p class="eyebrow-lbl">${title}</p><div class="list">${keys.map(k=>{
-    const s=dstat(st,k), d=DOCSTATE[s]; i++;
-    return `<button class="row${s==='returned'?' warn':s==='missing'?' on':''}" data-go="doc" data-doc="${k}"><span class="num ${d.c}">${i}</span>
-      <span class="rt"><b>${esc(DOCS[k].n)}</b><span class="${s==='returned'?'bad':''}">${d.l}</span></span></button>`;}).join('')}</div>`:'';
+  const all=docList(st), c=counts(st), pct=Math.round(c.ok/c.total*100); let i=0;
+  const group=(title,keys)=>keys.length?`${sec(title, `<span class="cnt">${keys.length}</span>`)}<div class="list">${keys.map(k=>{
+    const s=dstat(st,k); i++;
+    return `<button class="drow d-${s}" data-go="doc" data-doc="${k}"><span class="dic">${ic('doc')}</span>
+      <span class="rt"><b>${esc(DOCS[k].n)}</b>${docPill(s)}</span>${ic('chev','chev')}</button>`;}).join('')}</div>`:'';
   const by = s => all.filter(k=>dstat(st,k)===s);
-  return `<h2 class="sc">Документы</h2><p class="sub">${c.ok} из ${c.total} принято куратором</p>
+  return `<h2 class="sc">Документы</h2>
+    <div class="docsum"><div class="ds-top"><div><b class="ds-n">${c.ok}<span> из ${c.total}</span></b><span class="ds-l">принято куратором</span></div>${ring(pct,'md')}</div>
+      <div class="segbar" aria-hidden="true">${all.map(k=>`<i class="s-${dstat(st,k)}"></i>`).join('')}</div>
+      <div class="legend">${c.bad?`<span><i class="s-returned"></i>переделать ${c.bad}</span>`:''}${c.todo?`<span><i class="s-missing"></i>ждём ${c.todo}</span>`:''}${c.review?`<span><i class="s-review"></i>на проверке ${c.review}</span>`:''}<span><i class="s-accepted"></i>принято ${c.ok}</span></div>
+      ${st.docs_deadline?`<p class="ds-dl">${ic('cal')}${esc(deadlineText(st))}</p>`:''}</div>
     ${group('Вернули на переделку',by('returned'))}${group('Ждём от вас',by('missing'))}
     ${group('На проверке',by('review'))}${group('Принято',by('accepted'))}`;
 }
 function scDoc(st){
   const k=state.doc, d=DOCS[k], s=dstat(st,k), rec=st.docs[k]||{};
   const dl = st.docs_deadline ? deadlineText(st).replace(/^Дедлайн /,'До ') : 'Ждём файл';
-  const chip={accepted:'<span class="chip mint">Принят куратором</span>',review:'<span class="chip">На проверке</span>',
-    returned:'<span class="chip pop">Вернули на переделку</span>',missing:`<span class="chip brand">${esc(dl)}</span>`}[s];
-  const reason=s==='returned'?`<div class="turn"><div class="eyebrow">Что не так</div><h3 style="font-size:17px;line-height:1.3">${esc(rec.reason||'')}</h3><p>Куратор${st.curator_name?' '+esc(st.curator_name):''}</p></div>`:'';
+  const chip={accepted:`<span class="pill p-ok">${ic('check')}Принят куратором</span>`,review:`<span class="pill p-rev">${ic('clock')}На проверке</span>`,
+    returned:`<span class="pill p-bad">${ic('alert')}Вернули на переделку</span>`,missing:`<span class="pill p-wait">${ic('cal')}${esc(dl)}</span>`}[s];
+  const reason=s==='returned'?`<div class="turn"><div class="eyebrow">${ic('alert')}Что не так</div><h3 style="font-size:17px;line-height:1.35">${esc(rec.reason||'')}</h3><p>Куратор${st.curator_name?' '+esc(st.curator_name):''}</p></div>`:'';
   const todo = s==='missing'||s==='returned';
-  const sample=todo?`<p class="eyebrow-lbl">Как должен выглядеть скан</p><div class="cover">Образец правильного скана</div>`:'';
-  const reqs=todo?`<div class="list">${d.req.map((r,n)=>`<div class="row static"><span class="num">${n+1}</span><span class="rt"><b style="font-weight:500;font-size:14px">${esc(r)}</b></span></div>`).join('')}</div>`:'';
-  const act=s==='missing'?`<button class="btn" data-upload="${k}">Загрузить файл</button><button class="btn line" data-upload="${k}" data-cam="1">Сфотографировать</button>`
-    :s==='returned'?`<button class="btn" data-upload="${k}">Загрузить новую версию</button><button class="btn line" data-upload="${k}" data-cam="1">Сфотографировать</button>`
-    :s==='review'?`<button class="btn" disabled>Файл у куратора</button>`:'';
-  const view = (rec.file_path || (DEMO && demoFiles[st.id+'|'+k])) && (s==='review'||s==='accepted') ? `<button class="btn line" data-view="${esc(st.id+'|'+k)}">Открыть загруженный файл</button>` : '';
+  const sample=todo?`${sec('Как должен выглядеть скан')}<div class="cover">${ic('photo')}<span>Образец правильного скана</span></div>`:'';
+  const reqs=todo?`<div class="checks">${d.req.map(r=>`<div class="ck">${ic('check')}<span>${esc(r)}</span></div>`).join('')}</div>`:'';
+  const act=s==='missing'?`<button class="btn" data-upload="${k}">${ic('upload')}Загрузить файл</button><button class="btn line" data-upload="${k}" data-cam="1">${ic('camera')}Сфотографировать</button>`
+    :s==='returned'?`<button class="btn" data-upload="${k}">${ic('upload')}Загрузить новую версию</button><button class="btn line" data-upload="${k}" data-cam="1">${ic('camera')}Сфотографировать</button>`
+    :s==='review'?`<button class="btn" disabled>${ic('clock')}Файл у куратора</button>`:'';
+  const view = (rec.file_path || (DEMO && demoFiles[st.id+'|'+k])) && (s==='review'||s==='accepted') ? `<button class="btn line" data-view="${esc(st.id+'|'+k)}">${ic('eye')}Открыть загруженный файл</button>` : '';
   const note=s==='returned'?'Предыдущая версия сохраняется у куратора.':s==='review'?'Куратор проверяет в течение двух рабочих дней.'
     :s==='accepted'?'Документ принят. Менять его больше не нужно.':'Куратор проверит за два рабочих дня. Если что-то не так, вернём с объяснением, что поправить. Фото сожмём перед отправкой.';
-  return `<button class="back" data-go="docs">← Документы</button><h2 class="sc">${esc(d.n)}</h2><div style="height:6px"></div>${chip}${reason}${sample}${reqs}${act}${view}<p class="note">${note}</p>`;
+  return `${backBtn('docs','Документы')}<div class="dochead"><span class="dic big d-${s}">${ic('doc')}</span><div><h2 class="sc">${esc(d.n)}</h2>${chip}</div></div>${reason}${sample}${reqs}<div class="acts">${act}${view}</div><p class="note">${note}</p>`;
 }
 function scUni(st){
   const u=(FEED.unis||[]).find(x=>x.id===st.university), x=st.extra||{};
-  if (!u) return `<h2 class="sc">Мой вуз</h2><p class="sub">Вуз ещё не выбран</p>
-    <div class="card"><b>Куратор подберёт вуз вместе с вами</b><span style="display:block;font-size:13.5px;color:var(--muted);margin-top:4px">А пока посмотрите вузы во вкладке «Вузы».</span></div>
-    <button class="btn line" data-go="unis">Смотреть вузы</button>`;
-  return `<h2 class="sc">${esc(u.short||u.name)}</h2><p class="sub">${esc(u.city||'')}</p>
-    <div class="turn calm"><div class="eyebrow">Статус заявки</div><h3>${esc(x.uni_app||'Заявка ещё не подана')}</h3><p>${esc(x.uni_note||'Куратор обновит статус здесь')}${x.checked?' · '+esc(x.checked):''}</p></div>
+  if (!u) return `<h2 class="sc">Мой вуз</h2>
+    ${emptyBox('cap','Вуз ещё не выбран','Куратор подберёт вуз вместе с вами. А пока посмотрите вузы Словакии.', `<button class="btn line" data-go="unis">Смотреть вузы</button>`)}`;
+  return `<h2 class="sc">${esc(u.short||u.name)}</h2><p class="sub">${ic('pin','sm')}${esc(u.city||'')}</p>
+    <div class="turn calm"><div class="eyebrow">${ic('doc')}Статус заявки</div><h3>${esc(x.uni_app||'Заявка ещё не подана')}</h3><p>${esc(x.uni_note||'Куратор обновит статус здесь')}${x.checked?' · '+esc(x.checked):''}</p></div>
     ${uniCard(u, true)}`;
 }
 function scLessons(st){
   const g=(st.extra||{}).group, x=st.extra||{};
-  if (!track(st).course) return `<h2 class="sc">Словацкий</h2><p class="sub">Тариф без языкового курса</p>
-    <div class="card"><b>Занятия не входят в ваш тариф</b><span style="display:block;font-size:13.5px;color:var(--muted);margin-top:4px">Захотите добавить курс — напишите куратору, пересчитаем и подключим группу.</span></div>`;
-  if (!g) return `<h2 class="sc">Словацкий</h2><p class="sub">Курс входит в тариф</p>
-    <div class="card"><b>Группа ещё не назначена</b><span style="display:block;font-size:13.5px;color:var(--muted);margin-top:4px">Как только куратор добавит вас в группу, здесь появятся преподаватель и расписание.</span></div>`;
+  if (!track(st).course) return `<h2 class="sc">Словацкий</h2>${emptyBox('lang','Курс не входит в ваш тариф','Захотите добавить курс — напишите куратору, подключим группу.')}`;
+  if (!g) return `<h2 class="sc">Словацкий</h2>${emptyBox('lang','Группа ещё не назначена','Курс входит в тариф. Как только куратор добавит вас в группу, здесь появятся преподаватель и расписание.')}`;
   const lessons = Array.isArray(x.lessons) ? x.lessons : [];
   return `<h2 class="sc">Словацкий</h2><p class="sub">Группа ${esc(g.n)}${g.teacher?' · '+esc(g.teacher):''}</p>
-    <div class="grid2"><div class="stat"><div class="n">${esc(g.lvl||'—')}</div><div class="l">Уровень сейчас</div></div><div class="stat"><div class="n">${esc(g.streak!=null?g.streak:'—')}</div><div class="l">Дней подряд</div></div></div>
-    ${x.next?`<div class="turn calm"><div class="eyebrow">${esc(x.next.when||'')}</div><h3>${esc(x.next.title||'')}</h3><p>${esc(x.next.note||g.fmt||'')}</p></div>`:''}
-    <p class="eyebrow-lbl">${esc(x.month||'Расписание')}${g.att?' · посещено '+esc(g.att):''}</p>
+    <div class="grid2"><div class="stat"><span class="ti t-brand">${ic('lang')}</span><div class="n">${esc(g.lvl||'—')}</div><div class="l">Уровень сейчас</div></div><div class="stat"><span class="ti t-pop">${ic('fire')}</span><div class="n">${esc(g.streak!=null?g.streak:'—')}</div><div class="l">Дней подряд</div></div></div>
+    ${x.next?`<div class="turn calm"><div class="eyebrow">${ic('cal')}${esc(x.next.when||'')}</div><h3>${esc(x.next.title||'')}</h3><p>${esc(x.next.note||g.fmt||'')}</p></div>`:''}
+    ${sec(x.month||'Расписание', g.att?`<span class="cnt">посещено ${esc(g.att)}</span>`:'')}
     ${lessons.length?`<div class="list">${lessons.map(l=>`<div class="row static"><span class="datebox"><b>${esc(l[0])}</b><span>${esc(l[1])}</span></span><span class="rt"><b>${esc(l[2])}</b><span>${esc(l[3])}</span></span></div>`).join('')}</div>`
-      :`<p class="empty">Расписание появится здесь.</p>`}`;
+      :emptyBox('cal','Расписание появится здесь','Куратор добавит занятия группы.')}`;
 }
 function scAdapt(st){
   const x=st.extra||{};
-  if (!x.arrived) return `<button class="back" data-go="path">← Путь</button><h2 class="sc">Адаптация в Словакии</h2><p class="sub">Откроется после приезда</p>
-    <div class="card"><b>Два месяца сопровождения включены в тариф</b><span style="display:block;font-size:13.5px;color:var(--muted);margin-top:4px">Чек-лист появится, когда куратор отметит дату въезда.</span></div>`;
+  if (!x.arrived) return `${backBtn('path','Путь')}<h2 class="sc">Адаптация в Словакии</h2>
+    ${emptyBox('plane','Откроется после приезда','Два месяца сопровождения включены в тариф. Чек-лист появится, когда куратор отметит дату въезда.')}`;
   const list = Array.isArray(x.adapt) ? x.adapt : ADAPT_DEFAULT;
   const al = x.adapt_alert || {title:'Регистрация в полиции по делам иностранцев', text:'Три рабочих дня с даты въезда. Куратор поможет записаться'};
   const city = (UNI[st.university]||{}).city;
-  return `<button class="back" data-go="path">← Путь</button><h2 class="sc">Адаптация в Словакии</h2><p class="sub">${esc(x.support_note||'Сопровождение включено · два месяца')}</p>
-    <div class="turn"><div class="eyebrow">Срочно</div><h3>${esc(al.title)}</h3><p>${esc(al.text)}</p></div>
-    <p class="eyebrow-lbl">Первые недели</p>
-    <div class="list">${list.map((a,i)=>`<div class="row static${a.st==='now'?' warn':''}"><span class="num ${a.st==='done'?'done':a.st==='now'?'bad':''}">${i+1}</span><span class="rt"><b>${esc(a.t)}</b><span>${esc(a.s)}</span></span></div>`).join('')}</div>
-    <div class="card" style="display:flex;gap:12px;align-items:center"><span class="num now">К</span><span class="rt"><b>Куратор${city?' в '+esc(city==='Банска-Бистрица'?'Банска-Бистрице':city==='Братислава'?'Братиславе':city):''}</b><span>отвечает до 20:00 по местному</span></span></div>`;
+  return `${backBtn('path','Путь')}<h2 class="sc">Адаптация в Словакии</h2><p class="sub">${esc(x.support_note||'Сопровождение включено · два месяца')}</p>
+    <div class="turn"><div class="eyebrow">${ic('alert')}Срочно</div><h3>${esc(al.title)}</h3><p>${esc(al.text)}</p></div>
+    ${sec('Первые недели')}
+    <div class="tl">${list.map((a,i)=>{ const s = a.st==='done'?'done':a.st==='now'?'bad':'locked';
+      return `<div class="tl-item static st-${s}"><span class="tl-dot">${s==='done'?ic('check'):s==='bad'?ic('alert'):i+1}</span><span class="rt"><b>${esc(a.t)}</b><span class="tl-s">${esc(a.s)}</span></span></div>`;}).join('')}</div>
+    <div class="group"><div class="mrow static"><span class="mi t-brand">${ic('chat')}</span><span class="rt"><b>Куратор${city?' в '+esc(city==='Банска-Бистрица'?'Банска-Бистрице':city==='Братислава'?'Братиславе':city):''}</b><span>отвечает до 20:00 по местному</span></span></div></div>`;
 }
 
 /* ------------------------------------------------------------------ лента: главная, вузы, статьи, профиль */
@@ -327,66 +376,77 @@ function uniPh(u, cls){
     : `<div class="ph ph-none ${cls||''}" aria-hidden="true"><span>${esc((u.short||u.name).split(' ').filter(w=>w.length>3).map(w=>w[0]).slice(0,3).join(''))}</span></div>`;
 }
 function uniCard(u, wide){
-  return `<button class="ucard${wide?' wide':''}" data-go="unidetail" data-uni="${esc(u.id)}">${uniPh(u)}
-    <span class="ub"><b>${esc(u.short||u.name)}</b><span>${esc(u.city||'')}</span><i class="free">Бесплатно на словацком</i></span></button>`;
+  return `<button class="ucard${wide?' wide':''}" data-go="unidetail" data-uni="${esc(u.id)}">${uniPh(u)}<span class="ushade"></span>
+    <span class="ub"><i class="free">${ic('star')}Бесплатно на словацком</i><b>${esc(u.short||u.name)}</b><span>${ic('pin')}${esc(u.city||'')}</span></span></button>`;
 }
 function artCard(a){
   return `<button class="acard" data-go="article" data-art="${esc(a.id)}"><img src="${esc(a.img)}" alt="" loading="lazy">
-    <span><small>${esc(a.date)}</small><b>${esc(a.title)}</b></span></button>`;
+    <span class="at"><small>${esc(a.date)}</small><b>${esc(a.title)}</b></span>${ic('chev','chev')}</button>`;
 }
 function curStage(st){ const ss = stages(st); return ss.find(s => s.cur) || ss[Math.min(st.stage||0, ss.length-1)] || {t:''}; }
 function scHome(st){
-  const c = counts(st), cur = curStage(st), arts = (FEED.articles||[]);
-  const tiles = [['Бесплатно','учёба в госвузах на словацком'],['B1–B2','нужный уровень словацкого'],['30–60 дней','рассмотрение ВНЖ'],['20 ч','работы в неделю во время учёбы']];
-  return `<p class="hello">Привет, ${esc(st.short)}</p><h2 class="sc big">Учёба в Словакии</h2>
-    <p class="eyebrow-lbl">Вузы Словакии</p>
-    <div class="hscroll">${(FEED.unis||[]).map(u => uniCard(u)).join('')}</div>
-    <button class="mystage" data-go="path"><span class="num now">${Math.max(1,(st.stage||0)+1)}</span>
-      <span class="rt"><small>Мой этап</small><b>${esc(cur.t)}</b><span>Документы: ${c.ok} из ${c.total} принято${c.bad?' · '+c.bad+' вернули':''}</span></span><span class="go">›</span></button>
+  const c = counts(st), cur = curStage(st), arts = (FEED.articles||[]), pct = Math.round(c.ok/c.total*100), total = stages(st).length;
+  const tiles = [['Бесплатно','учёба в госвузах на словацком','star','mint'],['B1–B2','нужный уровень словацкого','lang','brand'],['30–60 дней','рассмотрение ВНЖ','passport','amber'],['20 ч','работы в неделю во время учёбы','work','pop']];
+  return `<div class="greet"><div><p class="hello">Привет, ${esc(st.short)}</p><h2 class="sc big">Учёба в Словакии</h2></div>
+      <button class="avatar" data-go="me" aria-label="Профиль">${esc(initials(st.full_name))}</button></div>
+    <button class="stagecard" data-go="path">
+      <span class="sc-top"><span>Мой этап · ${Math.max(1,(st.stage||0)+1)} из ${total}</span>${ic('chev')}</span>
+      <span class="sc-main">${ring(pct)}<span class="sc-tx"><b>${esc(cur.t)}</b><span>Документы: ${c.ok} из ${c.total} принято</span></span></span>
+      ${c.bad?`<span class="sc-alert">${ic('alert')}${plural(c.bad,'документ','документа','документов')} вернули на переделку</span>`:''}
+    </button>
     ${installHint()}
-    <p class="eyebrow-lbl">Полезное</p>
-    <div class="grid2">${tiles.map(([n,l]) => `<button class="stat tap" data-go="useful"><div class="n sm">${esc(n)}</div><div class="l">${esc(l)}</div></button>`).join('')}</div>
-    <p class="eyebrow-lbl">Новости и статьи</p>
+    ${sec('Вузы Словакии', `<button class="more" data-go="unis">Все</button>`)}
+    <div class="hscroll">${(FEED.unis||[]).map(u => uniCard(u)).join('')}</div>
+    ${sec('Полезное', `<button class="more" data-go="useful">Подробнее</button>`)}
+    <div class="tiles">${tiles.map(([n,l,i,t]) => `<button class="tile" data-go="useful"><span class="ti t-${t}">${ic(i)}</span><b>${esc(n)}</b><span>${esc(l)}</span></button>`).join('')}</div>
+    ${sec('Новости и статьи', arts.length>6?`<button class="more" data-go="news">Все · ${arts.length}</button>`:'')}
     <div class="alist">${arts.slice(0,6).map(artCard).join('')}</div>
-    ${arts.length>6?`<button class="btn line" data-go="news">Все статьи · ${arts.length}</button>`:''}`;
+    ${arts.length>6?`<button class="btn line" data-go="news">${ic('book')}Все статьи · ${arts.length}</button>`:''}`;
 }
-function scNews(){ return `<button class="back" data-go="home">← Главная</button><h2 class="sc">Статьи</h2><div class="alist">${(FEED.articles||[]).map(artCard).join('')}</div>`; }
+function scNews(){ return `${backBtn('home','Главная')}<h2 class="sc">Статьи</h2><div class="alist">${(FEED.articles||[]).map(artCard).join('')}</div>`; }
 function scArticle(){
   const a = (FEED.articles||[]).find(x => x.id === state.art); if (!a) return scNews();
-  return `<button class="back" data-go="home">← Главная</button><img class="hero-img" src="${esc(a.img)}" alt=""><p class="hello">${esc(a.date)}</p>
-    <h2 class="sc">${esc(a.title)}</h2><div class="art">${a.html}</div>`;
+  return `<div class="media"><img class="hero-img" src="${esc(a.img)}" alt=""><button class="fab-back" data-go="home" aria-label="Назад">${ic('back')}</button></div>
+    <span class="pill p-wait">${ic('cal')}${esc(a.date)}</span>
+    <h2 class="sc art-t">${esc(a.title)}</h2><div class="art">${a.html}</div>`;
 }
 function scUseful(){
   const u = FEED.useful || {};
-  return `<button class="back" data-go="home">← Главная</button><h2 class="sc">Полезное</h2>
-    ${u.free?`<div class="card"><b>${esc(u.free.t)}</b><span class="cd">${esc(u.free.d)}</span></div>`:''}
-    ${u.visa?`<div class="card"><b>${esc(u.visa.t)}</b><span class="cd">${esc(u.visa.d)}</span></div>`:''}
-    ${u.work?`<div class="card"><b>${esc(u.work.t)}</b><span class="cd">${esc(u.work.d)}</span></div>`:''}
-    <p class="eyebrow-lbl">Вопросы и ответы</p>
-    <div class="faq">${(u.faq||[]).map(([q,a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div>`;
+  const card = (o, i, t) => o ? `<div class="icard"><span class="ti t-${t}">${ic(i)}</span><div><b>${esc(o.t)}</b><span class="cd">${esc(o.d)}</span></div></div>` : '';
+  return `${backBtn('home','Главная')}<h2 class="sc">Полезное</h2>
+    ${card(u.free,'star','mint')}${card(u.visa,'passport','amber')}${card(u.work,'work','pop')}
+    ${sec('Вопросы и ответы')}
+    <div class="faq">${(u.faq||[]).map(([q,a]) => `<details><summary><span>${esc(q)}</span>${ic('chev','chev')}</summary><p>${esc(a)}</p></details>`).join('')}</div>`;
 }
 function scUnis(){ return `<h2 class="sc big">Вузы</h2><p class="sub">${esc(FREE())}</p><div class="ulist">${(FEED.unis||[]).map(u => uniCard(u, true)).join('')}</div>`; }
 function scUniDetail(st){
   const u = (FEED.unis||[]).find(x => x.id === state.uni); if (!u) return scUnis();
-  const mine = st && st.university === u.id;
-  const ph = (u.photos||[]).length ? `<div class="hscroll gal">${u.photos.map(p => `<img src="${esc(p)}" alt="" loading="lazy">`).join('')}</div>` : uniPh(u, 'hero-ph');
-  return `<button class="back" data-go="unis">← Вузы</button>${ph}
-    <h2 class="sc">${esc(u.name)}</h2><p class="sub">${esc(u.city||'')}</p>
-    <div class="chips"><span class="chip mint">Бесплатно на словацком (B1–B2)</span>${mine?'<span class="chip brand">Мой вуз</span>':''}</div>
+  const mine = st && st.university === u.id, n = (u.photos||[]).length;
+  const ph = n ? `<div class="hscroll gal">${u.photos.map(p => `<img src="${esc(p)}" alt="" loading="lazy">`).join('')}</div>${n>1?`<span class="gcount">${ic('photo')}${n} фото</span>`:''}` : uniPh(u, 'hero-ph');
+  return `<div class="media">${ph}<button class="fab-back" data-go="unis" aria-label="Назад к вузам">${ic('back')}</button></div>
+    <div class="chips"><span class="pill p-ok">${ic('star')}Бесплатно на словацком (B1–B2)</span>${mine?`<span class="pill p-wait">${ic('check')}Мой вуз</span>`:''}</div>
+    <h2 class="sc">${esc(u.name)}</h2><p class="sub">${ic('pin','sm')}${esc(u.city||'')}</p>
     ${u.lead?`<p class="lead">${esc(u.lead)}</p>`:''}${u.about?`<p class="sub">${esc(u.about)}</p>`:''}
-    ${(u.facts||[]).length?`<div class="grid2">${u.facts.map(f => `<div class="stat"><div class="n sm">${esc(f.n)}</div><div class="l">${esc(f.t)}</div><div class="d">${esc(f.d)}</div></div>`).join('')}</div>`:''}
-    ${(u.faculties||[]).length?`<p class="eyebrow-lbl">${esc(u.faculties_title||'Направления')}</p><div class="list">${u.faculties.map((f,i) => `<div class="row static"><span class="num">${i+1}</span><span class="rt"><b>${esc(f.t)}</b><span>${esc(f.d)}</span></span></div>`).join('')}</div>`:''}
-    ${(u.cards||[]).map(c => `<div class="card"><b>${esc(c.t)}</b><span class="cd">${esc(c.d)}</span></div>`).join('')}
-    ${u.zara?`<div class="turn calm"><div class="eyebrow">Zara в этом вузе</div><h3>${esc(u.zara.t)}</h3><p>${esc(u.zara.d)}</p></div>`:''}
-    ${u.html?`<p class="eyebrow-lbl">Из обзора Zara</p><div class="art">${u.html}</div>`:''}`;
+    ${(u.facts||[]).length?`<div class="facts">${u.facts.map(f => `<div class="fact"><b>${esc(f.n)}</b><span class="l">${esc(f.t)}</span><span class="d">${esc(f.d)}</span></div>`).join('')}</div>`:''}
+    ${(u.faculties||[]).length?`${sec(u.faculties_title||'Направления')}<div class="list">${u.faculties.map((f,i) => `<div class="row static"><span class="num">${i+1}</span><span class="rt"><b>${esc(f.t)}</b><span>${esc(f.d)}</span></span></div>`).join('')}</div>`:''}
+    ${(u.cards||[]).length?`<div class="icards">${u.cards.map(c => `<div class="icard"><span class="ti t-brand">${ic('check')}</span><div><b>${esc(c.t)}</b><span class="cd">${esc(c.d)}</span></div></div>`).join('')}</div>`:''}
+    ${u.zara?`<div class="turn calm"><div class="eyebrow">${ic('star')}Zara в этом вузе</div><h3>${esc(u.zara.t)}</h3><p>${esc(u.zara.d)}</p></div>`:''}
+    ${u.html?`${sec('Из обзора Zara')}<div class="art">${u.html}</div>`:''}`;
 }
 function scMe(st){
+  const x = st.extra || {};
   return `<h2 class="sc big">Профиль</h2>
-    <div class="card"><b>${esc(st.full_name)}</b><span class="cd">${esc(track(st).chip)}</span></div>
-    <div class="card cur"><span class="num now">К</span><span class="rt"><b>Ваш куратор${st.curator_name?': '+esc(st.curator_name):''}</b><span>Ведёт ваши документы и поступление</span></span></div>
+    <div class="pcard"><span class="avatar lg">${esc(initials(st.full_name))}</span><div class="pc-tx"><b>${esc(st.full_name)}</b><span>Поток ${esc(x.cohort||'2027')}</span></div>
+      <span class="track">${ic('unis')}${esc(track(st).chip)}</span></div>
     ${installHint()}
-    <button class="btn line" data-go="useful">Вопросы и ответы</button>
-    <button class="btn line" type="button" id="openSettings2">Настройки и выход</button>`;
+    <div class="group">
+      <div class="mrow static"><span class="mi t-brand">${ic('user')}</span><span class="rt"><b>Ваш куратор${st.curator_name?': '+esc(st.curator_name):''}</b><span>Ведёт ваши документы и поступление</span></span></div>
+    </div>
+    <div class="group">
+      <button class="mrow" data-go="path"><span class="mi t-mint">${ic('path')}</span><span class="rt"><b>Мой путь</b><span>Этапы, документы, вуз</span></span>${ic('chev','chev')}</button>
+      <button class="mrow" data-go="useful"><span class="mi t-amber">${ic('chat')}</span><span class="rt"><b>Вопросы и ответы</b><span>Учёба, ВНЖ, работа</span></span>${ic('chev','chev')}</button>
+      <button class="mrow" type="button" id="openSettings2"><span class="mi">${ic('gear')}</span><span class="rt"><b>Настройки и выход</b><span>Выход из кабинета</span></span>${ic('chev','chev')}</button>
+    </div>`;
 }
 function subnav(){ return `<div class="seg">${PATH_SUB.map(([k,l]) => `<button data-go="${k}" aria-pressed="${state.screen===k||(state.screen==='doc'&&k==='docs')||(state.screen==='adapt'&&k==='path')}">${l}</button>`).join('')}</div>`; }
 
@@ -396,8 +456,8 @@ const standalone = () => matchMedia('(display-mode: standalone)').matches || nav
 function installHint(){
   if (standalone() || ctx.role !== 'student') return '';
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
-  if (deferredPrompt) return `<div class="install">Установить приложение на телефон<button class="mini" data-install="1">Установить</button></div>`;
-  if (ios) return `<div class="install">Чтобы установить: Поделиться ⬆︎ → «На экран „Домой“»</div>`;
+  if (deferredPrompt) return `<div class="install">${ic('upload')}<span>Установить приложение на телефон</span><button class="mini" data-install="1">Установить</button></div>`;
+  if (ios) return `<div class="install">${ic('upload')}<span>Чтобы установить: Поделиться ⬆︎ → «На экран „Домой“»</span></div>`;
   return '';
 }
 
@@ -412,6 +472,8 @@ function renderPhone(){
   const body = {home:scHome,news:scNews,article:scArticle,useful:scUseful,unis:scUnis,unidetail:scUniDetail,me:scMe,
     path:scPath,docs:scDocs,doc:scDoc,uni:scUni,lessons:scLessons,adapt:scAdapt}[state.screen] || scHome;
   $('screen').innerHTML = (TAB_OF[state.screen]==='path' ? subnav() : '') + body(st);
+  const scr = $('screen'); // мягкое появление при смене экрана (не при обновлении данных)
+  if (scr.dataset.last !== state.screen){ scr.dataset.last = state.screen; scr.classList.remove('enter'); void scr.offsetWidth; scr.classList.add('enter'); }
   $('tabs').innerHTML = TABS.map(([k,l])=>{
     const on = (TAB_OF[state.screen]||'home') === k;
     return `<button type="button" data-go="${k}" aria-pressed="${on}">${tabIco(k)}<span>${l}</span></button>`;}).join('');
