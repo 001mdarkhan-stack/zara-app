@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Панель руководства | Zara Agency</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#4A2380">
+<link rel="icon" href="../icon-192.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;700&family=Manrope:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="qc.css?v=1">
+<link rel="stylesheet" href="panel.css?v=1">
+</head>
+<body class="panel">
+<header class="top">
+  <div class="top-in">
+    <div class="logo"><img src="logo-white.png" alt="Zara Agency" width="66" height="40"><span>Панель<br>руководства</span></div>
+    <button class="top-btn hidden" type="button" id="logout">Выйти</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <p class="lead" id="loading" style="margin-top:20px">Загружаем…</p>
+
+  <section id="login" class="hidden">
+    <div class="step-head"><h1 class="title">Вход для руководства</h1><p class="lead">Почта и пароль от приложения Zara. Доступ есть только у роли «Администратор».</p></div>
+    <form class="card" id="loginForm" novalidate>
+      <label class="lbl" for="lEmail">Почта</label>
+      <input type="email" id="lEmail" autocomplete="username" required>
+      <label class="lbl" for="lPass">Пароль</label>
+      <input type="password" id="lPass" autocomplete="current-password" required>
+      <div class="err hidden" id="lErr" role="alert"></div>
+      <div class="actions"><button class="btn btn-main" type="submit" id="lBtn">Войти</button></div>
+    </form>
+  </section>
+
+  <section id="noAccess" class="hidden">
+    <div class="card done" style="margin-top:18px">
+      <h1 class="title" style="font-size:21px;margin-top:0">Нет доступа</h1>
+      <p>Этот аккаунт не руководитель. Войдите под аккаунтом администратора.</p>
+      <div class="actions"><button class="btn btn-main" type="button" id="naOut">Выйти и войти заново</button></div>
+    </div>
+  </section>
+
+  <section id="app" class="hidden">
+    <nav class="tabs" role="tablist" aria-label="Разделы панели">
+      <button role="tab" type="button" data-tab="stats" aria-selected="true">Оценки</button>
+      <button role="tab" type="button" data-tab="feedback" aria-selected="false">Отзывы</button>
+      <button role="tab" type="button" data-tab="appeals" aria-selected="false">Обращения</button>
+      <button role="tab" type="button" data-tab="staff" aria-selected="false">Сотрудники</button>
+    </nav>
+
+    <details class="filters card" id="filters" open>
+      <summary>Фильтры <span id="fCount"></span></summary>
+      <div class="f-grid">
+        <label>Период<select id="fPeriod"></select></label>
+        <label>Отдел<select id="fDept"></select></label>
+        <label>Сотрудник<select id="fStaff"></select></label>
+        <label class="f-x">Услуга<select id="fService"></select></label>
+        <label class="f-x">Формат<select id="fFormat"></select></label>
+        <label class="f-x">Филиал<select id="fBranch"></select></label>
+      </div>
+      <button type="button" class="btn-link btn" id="fReset">Сбросить фильтры</button>
+    </details>
+
+    <div class="err hidden" id="err" role="alert"></div>
+    <div id="tab-stats" role="tabpanel"></div>
+    <div id="tab-feedback" role="tabpanel" class="hidden"></div>
+    <div id="tab-appeals" role="tabpanel" class="hidden"></div>
+    <div id="tab-staff" role="tabpanel" class="hidden"></div>
+  </section>
+</main>
+<script src="qc-config.js?v=1"></script>
+<script src="qc-common.js?v=1"></script>
+<script src="panel.js?v=1"></script>
+</body>
+</html>
