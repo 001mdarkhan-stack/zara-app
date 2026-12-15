@@ -8,7 +8,7 @@
 
 const CFG = window.ZARA_CONFIG || {};
 const SB_JS = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js';
-const DEMO = ['1','student','curator'].includes(new URLSearchParams(location.search).get('demo'));
+const DEMO = ['1','student','curator','admin'].includes(new URLSearchParams(location.search).get('demo'));
 const MAX_FILE = 10 * 1024 * 1024;
 
 /* ------------------------------------------------------------------ справочники */
@@ -19,24 +19,24 @@ const TRACKS = {
       {t:'Договор подписан', st:'done'},
       {t:'Пакет документов', derive:'docs'},
       {t:'Апостиль и перевод', s:'оформляется в Алматы', st:'locked'},
-      {t:'Нострификация аттестата', s:'на стороне агентства', st:'locked'},
+      {t:'Нострификация аттестата', s:'делает агентство', st:'locked'},
       {t:'Подача в вузы', st:'locked'},
       {t:'Ответ вуза и приглашение', s:'срок зависит от вуза', st:'locked'},
       {t:'Виза и сборы', st:'locked'},
       {t:'Переезд и адаптация', s:'2 месяца сопровождения включены', st:'locked'}],
     docs:['passport','photo','diploma','birth','police','medical','motivation','consent','apostille']},
-  course_almaty:{name:'Курс + поступление, Алматы', chip:'Курс + поступление · Алматы', course:true,
+  course_almaty:{name:'Курс + поступление, Алматы', chip:'Курс + поступление, Алматы', course:true,
     stages:[
       {t:'Договор подписан', st:'done'},
       {t:'Пакет документов', derive:'docs'},
       {t:'Курс словацкого', s:'8 месяцев, группа в Алматы', st:'progress'},
       {t:'Экзамен на уровень B2', s:'6 июня', st:'locked'},
-      {t:'Нострификация аттестата', s:'на стороне агентства', st:'locked'},
+      {t:'Нострификация аттестата', s:'делает агентство', st:'locked'},
       {t:'Подача в вузы', st:'locked'},
       {t:'Виза и сборы', st:'locked'},
       {t:'Переезд и адаптация', s:'2 месяца сопровождения включены', st:'locked'}],
     docs:['passport','photo','diploma','birth','police','medical','motivation','consent','apostille']},
-  med_trencin:{name:'Медицина, Тренчин', chip:'Медицина · Тренчин, очно', course:true,
+  med_trencin:{name:'Медицина, Тренчин', chip:'Медицина, Тренчин, очно', course:true,
     stages:[
       {t:'Договор подписан', st:'done'},
       {t:'Документы, включая медицинские', derive:'docs'},
@@ -58,10 +58,19 @@ const DOCS = {
   medical:{n:'Медицинская справка', req:['Форма 086-У','Печать и подпись врача читаются']},
   motivation:{n:'Мотивационное письмо', req:['На словацком или английском','Одна страница','PDF']},
   consent:{n:'Согласие родителей', req:['Обязательно, если на дату подачи нет 18 лет','Нотариально заверенное']},
-  biochem:{n:'Оценки по биологии и химии', req:['За 10 и 11 класс','Заверена школой']},
+  biochem:{n:'Оценки по биологии и химии', req:['За 10 и 11 класс','Заверены школой']},
   vacc:{n:'Сертификат о вакцинации', req:['Полный список прививок','Печать поликлиники']},
-  fluoro:{n:'Заключение флюорографии', req:['Не старше 12 месяцев','С описанием врача']}
+  fluoro:{n:'Заключение флюорографии', req:['Не старше 12 месяцев','С описанием врача']},
+  // документы из таблицы кураторов: у ученика появляются, только когда куратор их отметил
+  parent_passport:{n:'Паспорт родителя', req:['Разворот с фото целиком','Без бликов','PDF или JPG, до 10 МБ']},
+  cv:{n:'CV (резюме)', req:['На словацком или английском','PDF']},
+  grades:{n:'Табель с оценками', req:['Печать школы читается','PDF одним файлом']},
+  poa:{n:'Доверенность', req:['Нотариально заверенная','Скан целиком']},
+  grades_tr:{n:'Перевод оценок', req:['Делает агентство']},
+  diploma_tr:{n:'Перевод аттестата', req:['Делает агентство']},
+  nostrification:{n:'Нострификация', req:['Делает агентство']}
 };
+const EXTRA_DOCS = ['parent_passport','cv','grades','poa'], AGENCY_DOCS = ['grades_tr','diploma_tr','nostrification'];
 const REASONS = [
   'Апостиль обрезан по нижнему краю, не видно номер и дату. Пересканируйте весь лист целиком',
   'Скан нечитаемый: блики по центру страницы. Снимите при рассеянном свете',
@@ -79,9 +88,9 @@ const ADAPT_DEFAULT = [
 ];
 const NUMCLASS = {done:'done',student:'now',bad:'bad',progress:'now',agency:'',locked:'',external:''};
 const ROWCLASS = {student:' on',bad:' warn',progress:' on'};
-const STLABEL = {done:'Готово',student:'Ждёт ученика',agency:'Ждёт агентство',progress:'Идёт',bad:'Вернули документ',locked:'Закрыт',external:'Ждём третью сторону'};
+const STLABEL = {done:'Готово',student:'Ждём ученика',agency:'Ждём агентство',progress:'Идёт',bad:'Вернули документ',locked:'Ещё не начат',external:'Ждём третью сторону'};
 const STAGE_STATUSES = ['progress','student','agency','external','done'];
-const DOCSTATE = {accepted:{c:'done',l:'принят'},review:{c:'',l:'на проверке'},returned:{c:'bad',l:'вернули на переделку'},missing:{c:'now',l:'ждём файл'}};
+const DOCSTATE = {accepted:{c:'done',l:'принято'},review:{c:'',l:'на проверке'},returned:{c:'bad',l:'вернули на переделку'},missing:{c:'now',l:'ждём файл'}};
 const ROLE_LABEL = {admin:'админ', curator:'куратор', student:'ученик'};
 const TABS = [['home','Главная'],['unis','Вузы'],['path','Мой путь'],['me','Профиль']];
 const TAB_ICO = {
@@ -122,26 +131,29 @@ async function copyText(s){
 function loadScript(src){ return new Promise((res, rej) => { if(window.supabase && window.supabase.createClient) return res(); const s=document.createElement('script'); s.src=src; s.async=true; s.onload=()=>res(); s.onerror=()=>rej(new Error('script')); document.head.appendChild(s); }); }
 function errText(e){
   const m = String((e && (e.message || e.error_description)) || e || '');
-  if (/invite_invalid/.test(m)) return 'Ссылка недействительна: уже использована или устарела. Попросите куратора прислать новую.';
-  if (/staff_account/.test(m)) return 'Этот аккаунт — сотрудник, его нельзя привязать к ученику.';
+  if (/invite_invalid/.test(m)) return 'Ссылка уже использована или устарела. Попросите куратора прислать новую.';
+  if (/staff_account/.test(m)) return 'Это аккаунт сотрудника, к ученику его не привязать.';
   if (/already_accepted/.test(m)) return 'Документ уже принят, менять его не нужно.';
-  if (/return_reason_required/.test(m)) return 'Укажите причину возврата.';
-  if (/user_not_found/.test(m)) return 'Пользователь с таким email не найден. Попросите сотрудника зарегистрироваться в приложении (кнопка «Регистрация»).';
-  if (/forbidden|row-level security|permission denied/i.test(m)) return 'Нет доступа к этому действию.';
+  if (/return_reason_required/.test(m)) return 'Напишите, что исправить.';
+  if (/user_not_found/.test(m)) return 'Сотрудник с таким email не найден. Сначала он должен сам зарегистрироваться: кнопка «Регистрация для сотрудников» на экране входа.';
+  if (/forbidden|row-level security|permission denied/i.test(m)) return 'У вас нет доступа к этому действию.';
   if (/Invalid login credentials/i.test(m)) return 'Неверный email или пароль.';
-  if (/Email not confirmed/i.test(m)) return 'Админ ещё не подтвердил вашу заявку. Как только подтвердит — войдите снова с этим email и паролем.';
-  if (/already registered|already been registered|user_already_exists/i.test(m)) return 'Этот email уже зарегистрирован. Войдите с ним или нажмите «Забыли пароль?» у администратора.';
+  if (/Email not confirmed/i.test(m)) return 'Админ ещё не подтвердил вашу заявку. Когда подтвердит, войдите с этим email и паролем.';
+  if (/already registered|already been registered|user_already_exists/i.test(m)) return 'Этот email уже зарегистрирован. Войдите с ним. Забыли пароль? Напишите админу.';
   if (/Password should be|weak_password|at least \d+ characters/i.test(m)) return 'Пароль слишком простой: нужно не меньше 8 символов, буквы и цифры.';
-  if (/not authorized|sending (confirmation|email)|smtp|email rate limit/i.test(m)) return 'Сервер не смог отправить письмо подтверждения. Сообщите администратору — он подтвердит вас вручную.';
+  if (/not authorized|sending (confirmation|email)|smtp|email rate limit/i.test(m)) return 'Не получилось отправить письмо. Напишите админу, он подтвердит вас вручную.';
   if (/Unable to validate email|invalid format|email_address_invalid/i.test(m)) return 'Проверьте email: похоже, в нём опечатка.';
-  if (/request_not_found/.test(m)) return 'Заявка не найдена — возможно, её уже обработали. Обновите страницу.';
+  if (/request_not_found/.test(m)) return 'Заявка не найдена. Возможно, её уже обработали. Обновите страницу.';
   if (/already_staff/.test(m)) return 'Этот человек уже в команде.';
-  if (/amo_user_not_found/.test(m)) return 'Такого пользователя amo нет в списке.';
-  if (/anonymous/i.test(m) && /disabled|not enabled/i.test(m)) return 'В Supabase выключен анонимный вход (Authentication → Sign In / Providers → Allow anonymous sign-ins).';
+  if (/amo_user_not_found/.test(m)) return 'Такого сотрудника нет в amo. Выберите другого.';
+  if (/anonymous/i.test(m) && /disabled|not enabled/i.test(m)) return 'Вход по ссылке выключен в настройках сервера. Напишите куратору.';
+  if (/student_staff|student_private|applications|course_format|life_status|cohort|xls_no/.test(m) && /column|schema cache|relation|does not exist/i.test(m)) return 'Сервер ещё не обновлён под новый список. Напишите админу.';
   if (/Failed to fetch|NetworkError|network/i.test(m)) return 'Нет связи с сервером. Проверьте интернет.';
-  if (/mime type|not supported/i.test(m)) return 'Этот тип файла не принимается. Нужен PDF, JPG или PNG.';
-  if (/exceeded the maximum|too large|Payload too large/i.test(m)) return 'Файл больше 10 МБ.';
-  return m || 'Что-то пошло не так. Попробуйте ещё раз.';
+  if (/mime type|not supported/i.test(m)) return 'Такой файл не подойдёт. Нужен PDF, JPG или PNG.';
+  if (/exceeded the maximum|too large|Payload too large/i.test(m)) return 'Файл больше 10 МБ. Выберите файл поменьше.';
+  if (/[а-яё]/i.test(m)) return m;
+  if (m) console.warn('Zara:', m);
+  return 'Что-то пошло не так. Попробуйте ещё раз.';
 }
 
 /* ------------------------------------------------------------------ сжатие фото */
@@ -179,10 +191,11 @@ function amoPath(st){
   const cur = ctx.amoStatuses.find(s => Number(s.status_id) === Number(st.amo_status_id));
   return {list, cur:cur || null, curId:Number(st.amo_status_id), curSort: cur ? cur.sort : -Infinity};
 }
-const state = { screen:'home', doc:null, uni:null, art:null, sid:null, peek:false };
+const state = { screen:'home', doc:null, uni:null, art:null, sid:null, peek:false, view:'list', card:null };
 
 const track = st => TRACKS[st.program] || TRACKS.base;
-const docList = st => track(st).docs;
+const docList = st => track(st).docs.concat(EXTRA_DOCS.filter(k => st.docs[k] && !track(st).docs.includes(k)),
+  AGENCY_DOCS.filter(k => st.docs[k] && st.docs[k].status !== 'missing'));   // то, что делает агентство, ученику как долг не показываем
 const dstat = (st, k) => (st.docs[k] && st.docs[k].status) || 'missing';
 function counts(st){
   const all = docList(st), s = k => dstat(st, k);
@@ -192,7 +205,7 @@ function counts(st){
 function docsStage(st, o){
   const c = counts(st);
   o.st = c.ok===c.total ? 'done' : (c.bad ? 'bad' : (c.todo ? 'student' : 'agency'));
-  o.s = c.ok===c.total ? 'все документы приняты' : c.bad ? 'документ вернули на переделку' : c.todo ? `загружено ${c.ok} из ${c.total}` : 'куратор проверяет загруженное';
+  o.s = c.ok===c.total ? 'все документы приняты' : c.bad ? 'документ вернули на переделку' : c.todo ? `принято ${c.ok} из ${c.total}` : 'куратор проверяет загруженное';
   return o;
 }
 function stages(st){
@@ -223,7 +236,7 @@ const isStaff = () => ctx.role === 'curator' || ctx.role === 'admin';
 function deadlineText(st){
   if (!st.docs_deadline) return '';
   const d = daysLeft(st.docs_deadline);
-  return `Дедлайн ${fmtDate(st.docs_deadline)}, ` + (d > 0 ? 'осталось ' + plural(d,'день','дня','дней') : d === 0 ? 'сегодня последний день' : 'срок прошёл');
+  return `Сдать до ${fmtDate(st.docs_deadline)}, ` + (d > 0 ? 'осталось ' + plural(d,'день','дня','дней') : d === 0 ? 'сегодня последний день' : 'срок прошёл');
 }
 
 /* ------------------------------------------------------------------ иконки и общие детали (редизайн 27.11) */
@@ -268,7 +281,7 @@ function stDot(s, i){
   return String(i + 1);
 }
 // статус документа → цветная плашка
-const DOCPILL = {accepted:['ok','check','Принят'], review:['rev','clock','На проверке'], returned:['bad','alert','Переделать'], missing:['wait','upload','Ждём файл']};
+const DOCPILL = {accepted:['ok','check','Принято'], review:['rev','clock','На проверке'], returned:['bad','alert','Переделать'], missing:['wait','upload','Ждём файл']};
 const docPill = s => { const p = DOCPILL[s] || DOCPILL.missing; return `<span class="pill p-${p[0]}">${ic(p[1])}${p[2]}</span>`; };
 
 /* ------------------------------------------------------------------ экраны ученика */
@@ -285,11 +298,11 @@ function scPath(st){
   } else if (c.review){
     turn=`<div class="turn calm"><div class="eyebrow">${ic('clock')}Ход куратора</div><h3>Проверяем ${plural(c.review,'документ','документа','документов')}</h3><p>Обычно два рабочих дня. От вас ничего не нужно</p></div>`;
   } else {
-    turn=`<div class="turn quiet"><div class="eyebrow">${ic('check')}Без изменений</div><h3>Досье собрано полностью</h3><p>${esc(x.checked ? x.checked+'. ' : '')}Следующий шаг за агентством</p></div>`;
+    turn=`<div class="turn quiet"><div class="eyebrow">${ic('check')}Без изменений</div><h3>Все документы приняты</h3><p>${esc(x.checked ? x.checked+'. ' : '')}Следующий шаг за агентством</p></div>`;
   }
   return `<div class="hero"><div class="hero-row">${ring(pct,'lg')}<div class="hero-tx"><div class="who">${esc(st.short)}, поток ${esc(x.cohort||'2027')}</div>
-      <b class="h-t">${c.ok<c.total?'Досье собирается':'Досье собрано'}</b>
-      <p class="cap">${c.ok<c.total?`принято ${c.ok} из ${c.total} · осталось ${c.total-c.ok}`:'все документы приняты'}</p></div></div>
+      <b class="h-t">${c.ok<c.total?'Собираем документы':'Документы собраны'}</b>
+      <p class="cap">${c.ok<c.total?`принято ${c.ok} из ${c.total}, осталось ${c.total-c.ok}`:'куратор принял все'}</p></div></div>
       <span class="track">${ic('unis')}${esc(track(st).chip)}</span></div>
     ${installHint()}${turn}
     ${sec('Путь в вуз', `<span class="cnt">${ss.filter(s=>s.st==='done').length} из ${ss.length}</span>`)}
@@ -319,18 +332,18 @@ function scDocs(st){
 function scDoc(st){
   const k=state.doc, d=DOCS[k], s=dstat(st,k), rec=st.docs[k]||{};
   const dl = st.docs_deadline ? deadlineText(st).replace(/^Дедлайн /,'До ') : 'Ждём файл';
-  const chip={accepted:`<span class="pill p-ok">${ic('check')}Принят куратором</span>`,review:`<span class="pill p-rev">${ic('clock')}На проверке</span>`,
+  const chip={accepted:`<span class="pill p-ok">${ic('check')}Куратор принял</span>`,review:`<span class="pill p-rev">${ic('clock')}На проверке</span>`,
     returned:`<span class="pill p-bad">${ic('alert')}Вернули на переделку</span>`,missing:`<span class="pill p-wait">${ic('cal')}${esc(dl)}</span>`}[s];
   const reason=s==='returned'?`<div class="turn"><div class="eyebrow">${ic('alert')}Что не так</div><h3 style="font-size:17px;line-height:1.35">${esc(rec.reason||'')}</h3><p>Куратор${st.curator_name?' '+esc(st.curator_name):''}</p></div>`:'';
   const todo = s==='missing'||s==='returned';
-  const sample=todo?`${sec('Как должен выглядеть скан')}<div class="cover">${ic('photo')}<span>Образец правильного скана</span></div>`:'';
+  const sample='';
   const reqs=todo?`<div class="checks">${d.req.map(r=>`<div class="ck">${ic('check')}<span>${esc(r)}</span></div>`).join('')}</div>`:'';
   const act=s==='missing'?`<button class="btn" data-upload="${k}">${ic('upload')}Загрузить файл</button><button class="btn line" data-upload="${k}" data-cam="1">${ic('camera')}Сфотографировать</button>`
     :s==='returned'?`<button class="btn" data-upload="${k}">${ic('upload')}Загрузить новую версию</button><button class="btn line" data-upload="${k}" data-cam="1">${ic('camera')}Сфотографировать</button>`
     :s==='review'?`<button class="btn" disabled>${ic('clock')}Файл у куратора</button>`:'';
   const view = (rec.file_path || (DEMO && demoFiles[st.id+'|'+k])) && (s==='review'||s==='accepted') ? `<button class="btn line" data-view="${esc(st.id+'|'+k)}">${ic('eye')}Открыть загруженный файл</button>` : '';
-  const note=s==='returned'?'Предыдущая версия сохраняется у куратора.':s==='review'?'Куратор проверяет в течение двух рабочих дней.'
-    :s==='accepted'?'Документ принят. Менять его больше не нужно.':'Куратор проверит за два рабочих дня. Если что-то не так, вернём с объяснением, что поправить. Фото сожмём перед отправкой.';
+  const note=s==='returned'?'Предыдущая версия сохраняется у куратора.':s==='review'?'Куратор проверит за два рабочих дня.'
+    :s==='accepted'?'Документ принят. Менять его больше не нужно.':'Куратор проверит за два рабочих дня. Если что-то не так, вернёт и напишет, что поправить.';
   return `${backBtn('docs','Документы')}<div class="dochead"><span class="dic big d-${s}">${ic('doc')}</span><div><h2 class="sc">${esc(d.n)}</h2>${chip}</div></div>${reason}${sample}${reqs}<div class="acts">${act}${view}</div><p class="note">${note}</p>`;
 }
 function scUni(st){
@@ -338,16 +351,16 @@ function scUni(st){
   if (!u) return `<h2 class="sc">Мой вуз</h2>
     ${emptyBox('cap','Вуз ещё не выбран','Куратор подберёт вуз вместе с вами. А пока посмотрите вузы Словакии.', `<button class="btn line" data-go="unis">Смотреть вузы</button>`)}`;
   return `<h2 class="sc">${esc(u.short||u.name)}</h2><p class="sub">${ic('pin','sm')}${esc(u.city||'')}</p>
-    <div class="turn calm"><div class="eyebrow">${ic('doc')}Статус заявки</div><h3>${esc(x.uni_app||'Заявка ещё не подана')}</h3><p>${esc(x.uni_note||'Куратор обновит статус здесь')}${x.checked?' · '+esc(x.checked):''}</p></div>
+    <div class="turn calm"><div class="eyebrow">${ic('doc')}Подача в вуз</div><h3>${esc(x.uni_app||'Документы в вуз ещё не подали')}</h3><p>${esc(x.uni_note||'Куратор обновит статус здесь')}${x.checked?', '+esc(x.checked):''}</p></div>
     ${uniCard(u, true)}`;
 }
 function scLessons(st){
   const g=(st.extra||{}).group, x=st.extra||{};
-  if (!track(st).course) return `<h2 class="sc">Словацкий</h2>${emptyBox('lang','Курс не входит в ваш тариф','Захотите добавить курс — напишите куратору, подключим группу.')}`;
+  if (!track(st).course) return `<h2 class="sc">Словацкий</h2>${emptyBox('lang','Курс не входит в ваш тариф','Хотите добавить курс? Напишите куратору, он подключит группу.')}`;
   if (!g) return `<h2 class="sc">Словацкий</h2>${emptyBox('lang','Группа ещё не назначена','Курс входит в тариф. Как только куратор добавит вас в группу, здесь появятся преподаватель и расписание.')}`;
   const lessons = Array.isArray(x.lessons) ? x.lessons : [];
-  return `<h2 class="sc">Словацкий</h2><p class="sub">Группа ${esc(g.n)}${g.teacher?' · '+esc(g.teacher):''}</p>
-    <div class="grid2"><div class="stat"><span class="ti t-brand">${ic('lang')}</span><div class="n">${esc(g.lvl||'—')}</div><div class="l">Уровень сейчас</div></div><div class="stat"><span class="ti t-pop">${ic('fire')}</span><div class="n">${esc(g.streak!=null?g.streak:'—')}</div><div class="l">Дней подряд</div></div></div>
+  return `<h2 class="sc">Словацкий</h2><p class="sub">Группа ${esc(g.n)}${g.teacher?', '+esc(g.teacher):''}</p>
+    <div class="grid2"><div class="stat"><span class="ti t-brand">${ic('lang')}</span><div class="n">${esc(g.lvl||'-')}</div><div class="l">Уровень сейчас</div></div><div class="stat"><span class="ti t-pop">${ic('fire')}</span><div class="n">${esc(g.streak!=null?g.streak:'-')}</div><div class="l">Дней подряд</div></div></div>
     ${x.next?`<div class="turn calm"><div class="eyebrow">${ic('cal')}${esc(x.next.when||'')}</div><h3>${esc(x.next.title||'')}</h3><p>${esc(x.next.note||g.fmt||'')}</p></div>`:''}
     ${sec(x.month||'Расписание', g.att?`<span class="cnt">посещено ${esc(g.att)}</span>`:'')}
     ${lessons.length?`<div class="list">${lessons.map(l=>`<div class="row static"><span class="datebox"><b>${esc(l[0])}</b><span>${esc(l[1])}</span></span><span class="rt"><b>${esc(l[2])}</b><span>${esc(l[3])}</span></span></div>`).join('')}</div>`
@@ -356,16 +369,16 @@ function scLessons(st){
 function scAdapt(st){
   const x=st.extra||{};
   if (!x.arrived) return `${backBtn('path','Путь')}<h2 class="sc">Адаптация в Словакии</h2>
-    ${emptyBox('plane','Откроется после приезда','Два месяца сопровождения включены в тариф. Чек-лист появится, когда куратор отметит дату въезда.')}`;
+    ${emptyBox('plane','Откроется после приезда','Два месяца сопровождения включены в тариф. Список дел появится, когда куратор отметит дату въезда.')}`;
   const list = Array.isArray(x.adapt) ? x.adapt : ADAPT_DEFAULT;
   const al = x.adapt_alert || {title:'Регистрация в полиции по делам иностранцев', text:'Три рабочих дня с даты въезда. Куратор поможет записаться'};
   const city = (UNI[st.university]||{}).city;
-  return `${backBtn('path','Путь')}<h2 class="sc">Адаптация в Словакии</h2><p class="sub">${esc(x.support_note||'Сопровождение включено · два месяца')}</p>
+  return `${backBtn('path','Путь')}<h2 class="sc">Адаптация в Словакии</h2><p class="sub">${esc(x.support_note||'Сопровождение включено, два месяца')}</p>
     <div class="turn"><div class="eyebrow">${ic('alert')}Срочно</div><h3>${esc(al.title)}</h3><p>${esc(al.text)}</p></div>
     ${sec('Первые недели')}
     <div class="tl">${list.map((a,i)=>{ const s = a.st==='done'?'done':a.st==='now'?'bad':'locked';
       return `<div class="tl-item static st-${s}"><span class="tl-dot">${s==='done'?ic('check'):s==='bad'?ic('alert'):i+1}</span><span class="rt"><b>${esc(a.t)}</b><span class="tl-s">${esc(a.s)}</span></span></div>`;}).join('')}</div>
-    <div class="group"><div class="mrow static"><span class="mi t-brand">${ic('chat')}</span><span class="rt"><b>Куратор${city?' в '+esc(city==='Банска-Бистрица'?'Банска-Бистрице':city==='Братислава'?'Братиславе':city):''}</b><span>отвечает до 20:00 по местному</span></span></div></div>`;
+    <div class="group"><div class="mrow static"><span class="mi t-brand">${ic('chat')}</span><span class="rt"><b>Куратор${city?' в '+esc(city==='Банска-Бистрица'?'Банска-Бистрице':city==='Братислава'?'Братиславе':city):''}</b><span>отвечает до 20:00 по местному времени</span></span></div></div>`;
 }
 
 /* ------------------------------------------------------------------ лента: главная, вузы, статьи, профиль */
@@ -390,8 +403,8 @@ function scHome(st){
   return `<div class="greet"><div><p class="hello">Привет, ${esc(st.short)}</p><h2 class="sc big">Учёба в Словакии</h2></div>
       <button class="avatar" data-go="me" aria-label="Профиль">${esc(initials(st.full_name))}</button></div>
     <button class="stagecard" data-go="path">
-      <span class="sc-top"><span>Мой этап · ${Math.max(1,(st.stage||0)+1)} из ${total}</span>${ic('chev')}</span>
-      <span class="sc-main">${ring(pct)}<span class="sc-tx"><b>${esc(cur.t)}</b><span>Документы: ${c.ok} из ${c.total} принято</span></span></span>
+      <span class="sc-top"><span>Мой этап: ${Math.max(1,(st.stage||0)+1)} из ${total}</span>${ic('chev')}</span>
+      <span class="sc-main">${ring(pct)}<span class="sc-tx"><b>${esc(cur.t)}</b><span>Документы: принято ${c.ok} из ${c.total}</span></span></span>
       ${c.bad?`<span class="sc-alert">${ic('alert')}${plural(c.bad,'документ','документа','документов')} вернули на переделку</span>`:''}
     </button>
     ${installHint()}
@@ -399,9 +412,9 @@ function scHome(st){
     <div class="hscroll">${(FEED.unis||[]).map(u => uniCard(u)).join('')}</div>
     ${sec('Полезное', `<button class="more" data-go="useful">Подробнее</button>`)}
     <div class="tiles">${tiles.map(([n,l,i,t]) => `<button class="tile" data-go="useful"><span class="ti t-${t}">${ic(i)}</span><b>${esc(n)}</b><span>${esc(l)}</span></button>`).join('')}</div>
-    ${sec('Новости и статьи', arts.length>6?`<button class="more" data-go="news">Все · ${arts.length}</button>`:'')}
+    ${sec('Новости и статьи', arts.length>6?`<button class="more" data-go="news">Все (${arts.length})</button>`:'')}
     <div class="alist">${arts.slice(0,6).map(artCard).join('')}</div>
-    ${arts.length>6?`<button class="btn line" data-go="news">${ic('book')}Все статьи · ${arts.length}</button>`:''}`;
+    ${arts.length>6?`<button class="btn line" data-go="news">${ic('book')}Все статьи (${arts.length})</button>`:''}`;
 }
 function scNews(){ return `${backBtn('home','Главная')}<h2 class="sc">Статьи</h2><div class="alist">${(FEED.articles||[]).map(artCard).join('')}</div>`; }
 function scArticle(){
@@ -457,7 +470,7 @@ function installHint(){
   if (standalone() || ctx.role !== 'student') return '';
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
   if (deferredPrompt) return `<div class="install">${ic('upload')}<span>Установить приложение на телефон</span><button class="mini" data-install="1">Установить</button></div>`;
-  if (ios) return `<div class="install">${ic('upload')}<span>Чтобы установить: Поделиться ⬆︎ → «На экран „Домой“»</span></div>`;
+  if (ios) return `<div class="install">${ic('upload')}<span>Чтобы установить, нажмите «Поделиться» ⬆︎, затем «На экран „Домой“»</span></div>`;
   return '';
 }
 
@@ -465,7 +478,7 @@ function installHint(){
 function renderPhone(){
   const st = S();
   if (!st){
-    $('screen').innerHTML = `<h2 class="sc">Учеников пока нет</h2><p class="sub">Добавьте первого ученика в консоли — здесь появится его кабинет так, как его видит ученик.</p>`;
+    $('screen').innerHTML = `<h2 class="sc">Учеников пока нет</h2><p class="sub">Добавьте первого ученика в список. Здесь появится кабинет, каким его видит ученик.</p>`;
     $('tabs').innerHTML = ''; return;
   }
   if (state.screen==='doc' && (!state.doc || !docList(st).includes(state.doc))) state.screen='docs';
@@ -493,18 +506,22 @@ function renderConsole(){
   const el = $('console');
   if (!isStaff()){
     el.innerHTML = DEMO ? `<div class="panel"><h3>Как пользоваться демо</h3>
-      <p class="hint">Открыт кабинет ученика: ${esc((S()||{}).full_name||'')}. Загрузите документ слева, затем в меню ⋯ войдите как «Куратор» — документ появится в очереди проверки. Верните с причиной или примите — ученик увидит это у себя. Данные хранятся только в этом браузере.</p></div>` : '';
+      <p class="hint">Открыт кабинет ученика: ${esc((S()||{}).full_name||'')}. Загрузите документ слева, затем откройте меню справа вверху и войдите как «Куратор»: документ появится в очереди проверки. Примите его или верните с причиной, ученик увидит это у себя. Данные хранятся только в этом браузере.</p></div>` : '';
     return;
   }
-  const kept = keepInputs(el);
   const admin = ctx.role === 'admin';
+  const waiting = ctx.students.reduce((n, st) => n + docList(st).filter(k => dstat(st,k)==='review').length, 0) + (admin ? ctx.requests.length : 0);
+  const tabs = `<nav class="vtabs" aria-label="Разделы"><button type="button" data-view-tab="list" aria-pressed="${state.view==='list'}">Список учеников</button><button type="button" data-view-tab="work" aria-pressed="${state.view!=='list'}">Проверка и этапы${waiting?` <b>${waiting}</b>`:''}</button></nav>`;
+  if (state.view === 'list'){ const y = $('tw') ? [$('tw').scrollLeft, $('tw').scrollTop] : null, q = document.activeElement && document.activeElement.id === 'lq' ? document.activeElement.selectionStart : null;
+    el.innerHTML = tabs + spisok.html(); if (y && $('tw')) $('tw').scrollTo(y[0], y[1]); if (q != null){ $('lq').focus(); $('lq').setSelectionRange(q, q); } return; }
+  const kept = keepInputs(el);
   const staffName = id => (ctx.staff.find(p => p.id === id) || {}).name || '';
 
   const queue = [];
   ctx.students.forEach(st => docList(st).forEach(k => { if (dstat(st,k)==='review') queue.push({st, k, at:st.docs[k].updated_at||''}); }));
   queue.sort((a,b) => String(a.at).localeCompare(String(b.at)));
   const qhtml = queue.length ? queue.map(({st,k}) => { const key = esc(st.id+'|'+k); return `<div class="q"><div><b style="font-size:15px;font-weight:600">${esc(DOCS[k].n)}</b>
-      <small style="display:block;font-size:12.5px;color:var(--muted);margin-top:2px">${esc(st.full_name)}${st.docs[k].updated_at?' · '+esc(fmtWhen(st.docs[k].updated_at)):''}</small></div>
+      <small style="display:block;font-size:12.5px;color:var(--muted);margin-top:2px">${esc(st.full_name)}${st.docs[k].updated_at?', '+esc(fmtWhen(st.docs[k].updated_at)):''}</small></div>
       <div class="q-act"><button class="mini line" data-view="${key}">Файл</button>
         <select data-reason="${key}" data-k="r:${key}" aria-label="Причина возврата">${REASONS.map((r,i)=>`<option value="${i}">${esc(r.slice(0,40))}…</option>`).join('')}<option value="custom">Своя причина…</option></select>
         <button class="mini warn" data-reject="${key}">Вернуть</button><button class="mini" data-accept="${key}">Принять</button></div></div>`; }).join('')
@@ -519,32 +536,32 @@ function renderConsole(){
         <div><label class="lbl" for="fProgram">Тариф</label><select id="fProgram" data-k="fProgram">${Object.entries(TRACKS).map(([k,t])=>`<option value="${k}">${esc(t.name)}</option>`).join('')}</select></div>
         <div><label class="lbl" for="fUni">Вуз</label><select id="fUni" data-k="fUni"><option value="">Ещё не выбран</option>${Object.entries(UNI).map(([k,u])=>`<option value="${k}">${esc(u.n)}</option>`).join('')}</select></div>
       </div>
-      ${admin && curators.length ? `<label class="lbl" for="fCurator">Куратор</label><select id="fCurator" data-k="fCurator">${curators.map(p=>`<option value="${esc(p.id)}"${p.id===ctx.me.id?' selected':''}>${esc(p.name||'без имени')} · ${ROLE_LABEL[p.role]}</option>`).join('')}</select>` : ''}
+      ${admin && curators.length ? `<label class="lbl" for="fCurator">Куратор</label><select id="fCurator" data-k="fCurator">${curators.map(p=>`<option value="${esc(p.id)}"${p.id===ctx.me.id?' selected':''}>${esc(p.name||'без имени')}, ${ROLE_LABEL[p.role]}</option>`).join('')}</select>` : ''}
       <button class="btn" type="submit">Добавить и получить ссылку</button>
     </form>${inviteCard()}</div>`;
 
   const rows = ctx.students.map(st => {
     const tr = track(st), c = counts(st), ss = stages(st), ap = amoPath(st);
-    const lead = st.amo_lead_id ? `<a class="mini line" href="${esc(amoLeadUrl(st.amo_lead_id))}" target="_blank" rel="noopener">Сделка amo</a>` : '';
+    const lead = st.amo_lead_id ? `<a class="mini line" href="${esc(amoLeadUrl(st.amo_lead_id))}" target="_blank" rel="noopener">Сделка в amo</a>` : '';
     let mid, statusSel;
     if (ap){
       const cs = ss.find(s => s.cur), name = ap.curId === AMO.lost ? 'Закрыто в amo' : ap.curId === AMO.won ? 'Готово' : (ap.cur ? ap.cur.name : 'этап не найден');
-      mid = `<div><span class="chip brand">${esc(name)}</span><small>из amo, меняется в сделке${st.amo_synced_at?' · '+esc(fmtWhen(st.amo_synced_at)):''}</small></div>`;
+      mid = `<div><span class="chip brand">${esc(name)}</span><small>из amo, меняется в сделке${st.amo_synced_at?', обновлено '+esc(fmtWhen(st.amo_synced_at)):''}</small></div>`;
       statusSel = cs && cs.derive==='docs' ? `<span class="chip ${c.bad?'pop':c.todo?'brand':''}">${esc(cs.s)}</span>` : '';
     } else {
       const cur = ss[Math.min(st.stage, ss.length-1)];
       const stageSel = `<select data-stage="${esc(st.id)}" aria-label="Этап">${tr.stages.map((s,i)=>`<option value="${i}"${i===st.stage?' selected':''}>${i+1}. ${esc(s.t)}</option>`).join('')}</select>`;
       statusSel = cur.derive==='docs' ? `<span class="chip ${c.bad?'pop':c.todo?'brand':''}">${esc(cur.s)}</span>`
         : `<select data-status="${esc(st.id)}" aria-label="Статус этапа">${STAGE_STATUSES.map(v=>`<option value="${v}"${st.stage_status===v?' selected':''}>${STLABEL[v]}</option>`).join('')}</select>`;
-      mid = `<div>${stageSel}<small>${st.amo_lead_id&&st.amo_left_at?'сделка ушла из воронки кураторов · ':''}${cur.derive==='docs'?'документы считаются автоматически':'статус этапа справа'}</small></div>`;
+      mid = `<div>${stageSel}<small>${st.amo_lead_id&&st.amo_left_at?'сделка ушла из воронки кураторов, ':''}${cur.derive==='docs'?'документы считаются автоматически':'статус этапа справа'}</small></div>`;
     }
-    return `<div class="srow"><div><b>${esc(st.full_name)}</b><small>${esc(ap?'amo · Операционный отдел':tr.name)} · документы ${c.ok} из ${c.total}${st.phone?' · '+esc(st.phone):''}${admin&&st.curator_id?' · '+esc(staffName(st.curator_id)):''}</small>
+    return `<div class="srow"><div><b>${esc(st.full_name)}</b><small>${esc(ap?'amo, Операционный отдел':tr.name)}, документы ${c.ok} из ${c.total}${st.phone?', '+esc(st.phone):''}${admin&&st.curator_id?', '+esc(staffName(st.curator_id)):''}</small>
         <small>${st.activated?'<span class="dot ok"></span>вошёл по ссылке':'<span class="dot"></span>ещё не входил'}</small></div>
       ${mid}
       <div class="q-act">${statusSel}${lead}<button class="mini line" data-open="${esc(st.id)}">Открыть</button><button class="mini line" data-invite="${esc(st.id)}">Ссылка</button></div></div>`;
   }).join('') || `<p class="empty">Пока никого. Добавьте ученика выше.</p>`;
 
-  const team = admin ? `<div class="panel"><h3>Команда</h3><p class="hint">Новые кураторы регистрируются сами: кнопка «Регистрация для сотрудников» на экране входа, заявка появится вверху консоли. Форма ниже — сменить роль тому, кто уже зарегистрирован (например, сделать админом).</p>
+  const team = admin ? `<div class="panel"><h3>Команда</h3><p class="hint">Новые кураторы регистрируются сами: кнопка «Регистрация для сотрудников» на экране входа. Их заявки появятся вверху этой страницы. В форме ниже можно сменить роль тому, кто уже зарегистрирован, например сделать админом.</p>
     ${ctx.staff.map(p=>`<div class="q"><div><b style="font-size:15px;font-weight:600">${esc(p.name||'без имени')}</b><small style="display:block;font-size:12.5px;color:var(--muted)">${ROLE_LABEL[p.role]||p.role}</small></div></div>`).join('')}
     <form id="staffForm" class="form" autocomplete="off">
       <label class="lbl" for="tEmail">Email сотрудника</label><input class="field" id="tEmail" data-k="tEmail" type="email" required placeholder="curator@zara.kz">
@@ -556,17 +573,17 @@ function renderConsole(){
     </form></div>` : '';
 
   const freeAmo = ctx.amoUsers.filter(a => !a.profile_id && a.amo_user_id !== 14173202);
-  const reqs = admin && ctx.requests.length ? `<div class="panel req-panel"><h3>Новые сотрудники · ${ctx.requests.length}</h3>
-    <p class="hint">Зарегистрировались сами и ждут доступа. Одобряйте только тех, кого знаете. Выберите, кто это в amo, — его ученики из amo сразу появятся у него.</p>
+  const reqs = admin && ctx.requests.length ? `<div class="panel req-panel"><h3>Новые сотрудники (${ctx.requests.length})</h3>
+    <p class="hint">Зарегистрировались сами и ждут доступа. Одобряйте только тех, кого знаете. Выберите, кто это в amo: его ученики из amo сразу появятся у него.</p>
     ${ctx.requests.map(r => { const k = esc(r.user_id); return `<div class="q req"><div style="min-width:0"><b style="font-size:15px;font-weight:600">${esc(r.name||'Без имени')}</b>
-      <small style="display:block;font-size:12.5px;color:var(--muted);word-break:break-all">${esc(r.email)} · ${esc(fmtWhen(r.created_at))}</small></div>
-      <div class="q-act"><select data-amofor="${k}" data-k="amo:${k}" aria-label="Пользователь amo"><option value="">Кто он в amo? (не связывать)</option>${freeAmo.map(a=>`<option value="${esc(a.amo_user_id)}">${esc(a.name)} · amo ${esc(a.amo_user_id)}</option>`).join('')}</select>
+      <small style="display:block;font-size:12.5px;color:var(--muted);word-break:break-all">${esc(r.email)}, ${esc(fmtWhen(r.created_at))}</small></div>
+      <div class="q-act"><select data-amofor="${k}" data-k="amo:${k}" aria-label="Пользователь amo"><option value="">Кто это в amo? (можно не выбирать)</option>${freeAmo.map(a=>`<option value="${esc(a.amo_user_id)}">${esc(a.name)}, amo ${esc(a.amo_user_id)}</option>`).join('')}</select>
         <button class="mini line" data-reject-staff="${k}">Отклонить</button><button class="mini" data-approve-staff="${k}">Одобрить как куратора</button></div></div>`; }).join('')}</div>` : '';
 
-  el.innerHTML = `${reqs}<div class="panel"><h3>Очередь проверки${queue.length?` · ${queue.length}`:''}</h3>
-      <p class="hint">Всё, что загрузили ученики. Причина возврата уходит ученику дословно.</p>${qhtml}</div>
+  el.innerHTML = `${tabs}${reqs}<div class="panel"><h3>Очередь проверки${queue.length?` (${queue.length})`:''}</h3>
+      <p class="hint">Всё, что загрузили ученики. Причину возврата ученик увидит слово в слово.</p>${qhtml}</div>
     ${addForm}
-    <div class="panel"><h3>Ученики · ${ctx.students.length}</h3><p class="hint">Этап учеников со сделкой в amo меняется в amo (воронка «Операционный отдел») и подтягивается сам. У остальных — прямо в строке. «Ссылка» — выдать новую, если ученик потерял вход.</p>
+    <div class="panel"><h3>Ученики (${ctx.students.length})</h3><p class="hint">Если у ученика есть сделка в amo, меняйте этап там (воронка «Операционный отдел»), здесь он обновится сам. У остальных меняйте этап прямо в строке. Кнопка «Ссылка» выдаёт новую ссылку, если ученик потерял вход.</p>
       ${admin && !DEMO ? `<div class="q-act" style="margin-bottom:8px"><button class="mini line" data-amosync="1">Обновить из amo</button></div>` : ''}${rows}</div>
     ${team}`;
   restoreInputs(el, kept);
@@ -576,23 +593,26 @@ function inviteCard(){
   const phoneOk = normPhone(v.phone).length >= 10;
   return `<div class="invite" id="inviteCard"><b>Ссылка для: ${esc(v.name)}</b><code class="link">${esc(v.link)}</code>
     <div class="q-act"><button class="mini" type="button" data-copy="${esc(v.link)}">Скопировать ссылку</button>
-      ${phoneOk?`<a class="mini wa" href="${esc(waLink(v.phone, v.name, v.link))}" target="_blank" rel="noopener">Отправить в WhatsApp</a>`:'<span class="chip">Нет телефона — отправьте ссылку вручную</span>'}</div>
-    <p class="note">Ссылка одноразовая, действует ${plural(Number(CFG.INVITE_DAYS)||30,'день','дня','дней')}. Первый, кто её откроет, получит доступ к кабинету — отправляйте только ученику.</p></div>`;
+      ${phoneOk?`<a class="mini wa" href="${esc(waLink(v.phone, v.name, v.link))}" target="_blank" rel="noopener">Отправить в WhatsApp</a>`:'<span class="chip">Нет телефона. Отправьте ссылку вручную</span>'}</div>
+    <p class="note">Ссылка одноразовая, действует ${plural(Number(CFG.INVITE_DAYS)||30,'день','дня','дней')}. Первый, кто её откроет, получит доступ к кабинету. Отправляйте только ученику.</p></div>`;
 }
 
 function render(){
+  if (isStaff() && spisok.typing()){ ctx.deferred = true; return; }   // человек вводит текст: обновим, когда выйдет из поля
+  ctx.deferred = false;
   if (state.sid == null || !ctx.students.some(s => s.id === state.sid)) state.sid = ctx.students[0] ? ctx.students[0].id : null;
-  document.body.className = [isStaff() ? 'curator' : 'student', state.peek && isStaff() ? 'peek' : '', DEMO ? 'demo' : ''].filter(Boolean).join(' ');
-  $('brandSub').textContent = isStaff() ? (ctx.role==='admin' ? 'консоль админа' : 'консоль куратора') : 'кабинет ученика';
+  document.body.className = [isStaff() ? 'curator' : 'student', state.peek && isStaff() ? 'peek' : '', isStaff() && state.view==='list' && !state.peek ? 'wide' : '', DEMO ? 'demo' : ''].filter(Boolean).join(' ');
+  $('brandSub').textContent = isStaff() ? (ctx.role==='admin' ? 'кабинет админа' : 'кабинет куратора') : 'кабинет ученика';
   $('demoChip').hidden = !DEMO;
   $('backBtn').hidden = !(isStaff() && state.peek);
   $('openSettings').hidden = false;
   $('gate').hidden = true;
-  renderPhone(); renderConsole();
+  renderPhone(); renderConsole(); spisok.drawCard();
 }
 
 /* ------------------------------------------------------------------ экраны входа / ошибок */
 function gate(kind, msg){
+  state.card = null; if ($('card')) $('card').hidden = true;
   document.body.className = 'gated' + (DEMO ? ' demo' : '');
   $('brandSub').textContent = 'кабинет ученика';
   $('backBtn').hidden = true;
@@ -601,11 +621,11 @@ function gate(kind, msg){
   const demoLink = location.pathname + '?demo=1';
   const box = (title, text, extra) => `<div class="panel"><h3>${title}</h3><p class="hint">${text}</p>${extra||''}</div>`;
   // Вставить ссылку внутри установленного приложения (на iPhone у приложения с экрана «Домой» своё хранилище, не как у Safari).
-  const paste = `<div class="panel" style="margin-top:14px"><h3>Есть ссылка от куратора?</h3><p class="hint">Вставьте её сюда — откроется ваш кабинет. Удобно, если приложение уже установлено на экран «Домой».</p>
+  const paste = `<div class="panel" style="margin-top:14px"><h3>Есть ссылка от куратора?</h3><p class="hint">Вставьте её сюда, и откроется ваш кабинет. Удобно, если приложение уже на экране «Домой».</p>
     <form id="inviteForm" class="form" autocomplete="off"><input class="field" id="iCode" placeholder="https://…#invite=…" required>
     <button class="btn line" type="submit">Открыть кабинет</button></form></div>`;
   if (kind === 'loading') g.innerHTML = box('Загружаем…', esc(msg || 'Подключаемся к серверу'));
-  else if (kind === 'setup') g.innerHTML = box('Приложение ещё не подключено к базе', 'Заполните SUPABASE_URL и SUPABASE_ANON_KEY в config.js (инструкция — README-НАСТРОЙКА.md).',
+  else if (kind === 'setup') g.innerHTML = box('Приложение ещё не подключено к базе', 'Заполните SUPABASE_URL и SUPABASE_ANON_KEY в config.js. Инструкция: README-НАСТРОЙКА.md.',
       `<a class="btn" href="${esc(demoLink)}" style="text-align:center;text-decoration:none">Открыть демо без сервера</a>`);
   else if (kind === 'login') g.innerHTML = box('Вход для кураторов', 'Ученикам пароль не нужен: откройте личную ссылку, которую прислал куратор.',
       `<form id="loginForm" class="form"><label class="lbl" for="lEmail">Email</label><input class="field" id="lEmail" type="email" autocomplete="username" inputmode="email" required>
@@ -613,24 +633,24 @@ function gate(kind, msg){
         <button class="btn" type="submit">Войти</button></form>${msg?`<p class="note bad" role="alert">${esc(msg)}</p>`:''}
         <div class="or"><span>Первый раз здесь?</span></div>
         <button class="btn line" type="button" data-gate="signup">Регистрация для сотрудников</button>`) + paste;
-  else if (kind === 'signup') g.innerHTML = box('Регистрация сотрудника', 'Для кураторов и команды Zara. После регистрации админ подтвердит доступ — до этого кабинет пустой.',
+  else if (kind === 'signup') g.innerHTML = box('Регистрация сотрудника', 'Для кураторов и команды Zara. После регистрации админ откроет вам доступ. До этого кабинет пустой.',
       `<form id="signupForm" class="form" autocomplete="on"><label class="lbl" for="sName">Имя и фамилия</label><input class="field" id="sName" autocomplete="name" required minlength="2" maxlength="120" placeholder="Айгерим Касымова">
         <label class="lbl" for="sEmail">Рабочий email</label><input class="field" id="sEmail" type="email" inputmode="email" autocomplete="username" required placeholder="name@zara.kz">
         <label class="lbl" for="sPass">Придумайте пароль</label><input class="field" id="sPass" type="password" autocomplete="new-password" required minlength="8" aria-describedby="sPassHint">
-        <p class="note" id="sPassHint" style="margin-top:6px">Не меньше 8 символов, буквы и цифры. Запишите его — он понадобится для входа.</p>
+        <p class="note" id="sPassHint" style="margin-top:6px">Не меньше 8 символов, буквы и цифры. Запишите его: он понадобится для входа.</p>
         <button class="btn" type="submit">Зарегистрироваться</button></form>${msg?`<p class="note bad" role="alert">${esc(msg)}</p>`:''}
         <button class="btn line" type="button" data-gate="login">У меня уже есть аккаунт</button>`);
-  else if (kind === 'signupDone') g.innerHTML = box('Заявка отправлена', `Аккаунт <b>${esc(msg||'')}</b> создан. Админ проверит заявку и подтвердит доступ — обычно в течение рабочего дня.`,
-      `<ol class="steps"><li>Дождитесь, когда админ подтвердит вас (он увидит заявку в своей консоли).</li><li>Если на почту придёт письмо от Supabase — нажмите ссылку в нём.</li><li>Войдите с этим email и паролем — откроются ваши ученики.</li></ol>
+  else if (kind === 'signupDone') g.innerHTML = box('Заявка отправлена', `Аккаунт <b>${esc(msg||'')}</b> создан. Админ проверит заявку и откроет доступ, обычно в течение рабочего дня.`,
+      `<ol class="steps"><li>Дождитесь, пока админ вас подтвердит. Заявку он увидит у себя.</li><li>Если на почту придёт письмо от Supabase, нажмите ссылку в нём.</li><li>Войдите с этим email и паролем, и откроются ваши ученики.</li></ol>
         <button class="btn" type="button" data-gate="login">Перейти ко входу</button>`);
-  else if (kind === 'pending') g.innerHTML = box('Ждём подтверждения от администратора', `${msg&&msg.name?esc(msg.name)+', з':'З'}аявка на доступ отправлена${msg&&msg.email?' с почты <b>'+esc(msg.email)+'</b>':''}. Как только админ её одобрит, здесь появятся ваши ученики.`,
+  else if (kind === 'pending') g.innerHTML = box('Ждём подтверждения от админа', `${msg&&msg.name?esc(msg.name)+', з':'З'}аявка на доступ отправлена${msg&&msg.email?' с почты <b>'+esc(msg.email)+'</b>':''}. Как только админ её одобрит, здесь появятся ваши ученики.`,
       `<div class="wait"><span class="pulse" aria-hidden="true"></span>Заявка на проверке</div>
         <button class="btn" type="button" id="recheck">Проверить снова</button><button class="btn line" type="button" id="logout">Выйти</button>`);
-  else if (kind === 'rejected') g.innerHTML = box('Доступ не подтверждён', `Админ отклонил заявку${msg&&msg.email?' для <b>'+esc(msg.email)+'</b>':''}. Если это ошибка — напишите администратору Zara.`,
+  else if (kind === 'rejected') g.innerHTML = box('Доступ не подтверждён', `Админ отклонил заявку${msg&&msg.email?' для <b>'+esc(msg.email)+'</b>':''}. Если это ошибка, напишите админу Zara.`,
       `<button class="btn line" type="button" id="logout">Выйти</button>`);
-  else if (kind === 'invite') g.innerHTML = box('Ссылка не сработала', esc(msg), `<p class="note">Если у вас уже был открыт кабинет на этом телефоне — просто откройте приложение без ссылки.</p>`) + paste;
-  else if (kind === 'unbound') g.innerHTML = box('Доступ по этой ссылке закрыт', 'Куратор выдал новую ссылку, или эта уже не действует. Попросите у куратора новую — откроется ваш кабинет со всеми документами.') + paste;
-  else if (kind === 'offline') g.innerHTML = box('Нет интернета', 'Приложение открылось, но до сервера не достучаться. Проверьте Wi-Fi или мобильный интернет и нажмите «Обновить».',
+  else if (kind === 'invite') g.innerHTML = box('Ссылка не сработала', esc(msg), `<p class="note">Если кабинет уже был открыт на этом телефоне, просто откройте приложение без ссылки.</p>`) + paste;
+  else if (kind === 'unbound') g.innerHTML = box('Доступ по этой ссылке закрыт', 'Куратор выдал новую ссылку, или эта уже не действует. Попросите у куратора новую: откроется ваш кабинет со всеми документами.') + paste;
+  else if (kind === 'offline') g.innerHTML = box('Нет интернета', 'Приложение открылось, но связи с сервером нет. Проверьте Wi-Fi или мобильный интернет и нажмите «Обновить».',
       `<button class="btn" type="button" onclick="location.reload()">Обновить</button>`);
   else g.innerHTML = box('Ошибка', esc(msg || 'Что-то пошло не так'), `<button class="btn" type="button" onclick="location.reload()">Обновить</button>`);
 }
@@ -643,10 +663,10 @@ function openSheet(){
       <label for="demoAs">Войти как</label><select id="demoAs"><option value="admin"${ctx.role==='admin'?' selected':''}>Админ</option><option value="curator"${ctx.role==='curator'?' selected':''}>Куратор</option><option value="pending"${demo.data.as==='pending'?' selected':''}>Новый сотрудник (ждёт подтверждения)</option>
       ${demo.data.students.map(s=>`<option value="${esc(s.id)}"${!isStaff()&&state.sid===s.id?' selected':''}>Ученик: ${esc(s.full_name)}</option>`).join('')}</select>`;
   } else if (ctx.me){
-    h += `<p>${esc(ctx.me.name || '')}${ctx.me.name?' · ':''}${ROLE_LABEL[ctx.role] || 'без роли'}</p>`;
+    h += `<p>${esc(ctx.me.name || '')}${ctx.me.name?', ':''}${ROLE_LABEL[ctx.role] || 'без роли'}</p>`;
   }
   if (isStaff() && ctx.students.length){
-    h += `<label for="who">Чей кабинет открыть</label><select id="who">${ctx.students.map(s=>`<option value="${esc(s.id)}"${s.id===state.sid?' selected':''}>${esc(s.full_name)} — ${esc(track(s).chip)}</option>`).join('')}</select>`;
+    h += `<label for="who">Чей кабинет открыть</label><select id="who">${ctx.students.map(s=>`<option value="${esc(s.id)}"${s.id===state.sid?' selected':''}>${esc(s.full_name)}, ${esc(track(s).chip)}</option>`).join('')}</select>`;
   }
   if (DEMO) h += `<button class="btn line" type="button" id="reset">Сбросить демо-данные</button>`;
   else if (ctx.me || ctx.role) h += `<button class="btn line" type="button" id="logout">Выйти</button>`;
@@ -657,17 +677,17 @@ function openSheet(){
 function sheet(open){ $('sheet').hidden = !open; $('sheetBg').hidden = !open; }
 
 /* ================================================================== ДЕМО-хранилище */
-const DEMO_OLD_KEY = 'zara-app-v1', DEMO_KEY = 'zara-app-v2-demo';
+const DEMO_OLD_KEY = 'zara-app-v1', DEMO_KEY = 'zara-app-v3-demo';
 const demoFiles = {}; // studentId|type → objectURL (только в этой вкладке)
 const V1MAP = {accepted:'accepted', in_review:'review', rejected:'returned', not:'missing'};
 function v1Seed(){
   return [
     {id:1, name:'Айсулу Нурланова', track:'course_almaty', uni:'mb', arrived:false,
-     group:{n:'B-4', fmt:'Алматы · время алматинское', teacher:'Мария Голубова', att:'12 из 14', lvl:'A2', streak:12},
+     group:{n:'B-4', fmt:'Алматы, время алматинское', teacher:'Мария Голубова', att:'12 из 14', lvl:'A2', streak:12},
      docs:{passport:'accepted',photo:'accepted',diploma:'accepted',birth:'accepted',police:'accepted',medical:'accepted',motivation:'accepted',consent:'not',apostille:'not'},
      checked:'проверено 6 марта', stageOverride:{}},
     {id:2, name:'Алишер Жумабаев', track:'med_trencin', uni:'uk', arrived:false,
-     group:{n:'MED-1', fmt:'Тренчин · время братиславское', teacher:'Zuzana Kováčová', att:'21 из 22', lvl:'B1', streak:31},
+     group:{n:'MED-1', fmt:'Тренчин, время братиславское', teacher:'Zuzana Kováčová', att:'21 из 22', lvl:'B1', streak:31},
      docs:{passport:'accepted',photo:'accepted',diploma:'accepted',birth:'accepted',police:'accepted',medical:'accepted',motivation:'accepted',consent:'accepted',apostille:'accepted',biochem:'rejected',vacc:'accepted',fluoro:'in_review'},
      rejectNote:{biochem:REASONS[2]}, checked:'проверено вчера', stageOverride:{}},
     {id:3, name:'Дана Сериккызы', track:'base', uni:'mb', arrived:true, group:null,
@@ -675,13 +695,13 @@ function v1Seed(){
      checked:'проверено 3 дня назад', stageOverride:{}}
   ];
 }
-const DEMO_UNI_APP = {mb:['Заявка подана 3 марта','Ответ ожидаем до конца апреля'], uk:['Подача откроется после экзамена','Регистрация на экзамен до 30 апреля']};
+const DEMO_UNI_APP = {mb:['Документы подали 3 марта','Ждём ответ до конца апреля'], uk:['Подача откроется после экзамена','Регистрация на экзамен до 30 апреля']};
 const DEMO_LESSONS = [
-  ['11','вт','Číslovky: числительные и даты','18:00 — 19:30'],
-  ['14','пт','Predložky: предлоги места','18:00 — 19:30'],
-  ['18','вт','Разговорная практика: в общежитии','18:00 — 19:30'],
-  ['21','пт','Budúci čas: будущее время','18:00 — 19:30'],
-  ['25','вт','Контрольная за март','18:00 — 20:00']
+  ['11','вт','Číslovky: числительные и даты','18:00-19:30'],
+  ['14','пт','Predložky: предлоги места','18:00-19:30'],
+  ['18','вт','Разговорная практика: в общежитии','18:00-19:30'],
+  ['21','пт','Budúci čas: будущее время','18:00-19:30'],
+  ['25','вт','Контрольная за март','18:00-20:00']
 ];
 // Перенос старых данных демо (zara-app-v1) в новую модель.
 function fromV1(o){
@@ -696,7 +716,7 @@ function fromV1(o){
   const app = DEMO_UNI_APP[o.uni] || [];
   const extra = {cohort:'2027', checked:o.checked || '', uni_app:app[0], uni_note:app[1], arrived:!!o.arrived};
   if (o.group){ extra.group = o.group; extra.lessons = DEMO_LESSONS; extra.month = 'Март';
-    extra.next = {when:'Завтра, 18:00', title:'Minulý čas: прошедшее время', note:o.group.fmt + ' · с собой тетрадь, стр. 44–51'}; }
+    extra.next = {when:'Завтра, 18:00', title:'Minulý čas: прошедшее время', note:o.group.fmt + ', с собой тетрадь, стр. 44-51'}; }
   if (o.arrived){
     extra.adapt = [
       {t:'Заселение в общежитие', s:'комната 314', st:'done'},
@@ -705,29 +725,50 @@ function fromV1(o){
       {t:'Банковский счёт', s:'нужен для стипендии', st:'todo'},
       {t:'Транспортная карта и ISIC', s:'после регистрации', st:'todo'}];
     extra.adapt_alert = {title:'Регистрация в полиции по делам иностранцев', text:'Три рабочих дня с даты въезда. Куратор записал вас на 12 сентября, 10:20'};
-    extra.support_note = 'Сопровождение включено · осталось 47 дней';
+    extra.support_note = 'Сопровождение включено, осталось 47 дней';
   }
   return {id:'demo-'+o.id, full_name:o.name, short:shortName(o.name), phone:'', curator_id:'demo-curator', curator_name:'Мохизода',
     stage, stage_status:status, university:o.uni || '', program:TRACKS[o.track] ? o.track : 'base',
-    docs_deadline: docs.consent && docs.consent.status==='missing' ? isoDay(6) : null, extra, activated:true, docs};
+    docs_deadline: docs.consent && docs.consent.status==='missing' ? isoDay(6) : null, extra, activated:true, docs,
+    email:'', cohort:'2026/27', course_format:{course_almaty:'almaty_year', med_trencin:'offline_year'}[o.track] || 'none', life_status:o.arrived ? 'in_sk' : 'kz', paid:o.id !== 1, xls_no:o.id,
+    apps:[{id:'a'+o.id, university:(UNI[o.uni]||{}).n || '', program:'', deadline:isoDay(o.id * 12), status:o.arrived ? 'accepted' : 'draft', portal_login:''}], staff:blankStaff(), priv:{}};
+}
+// Вымышленные ученики для просмотра списка.
+function demoList(){
+  const D = (a, n) => Object.fromEntries([...a.split(' ').filter(Boolean).map(k => [k,'accepted']), ...(n||'').split(' ').filter(Boolean).map(k => [k,'missing'])].map(([k, status]) => [k, {id:null, status, reason:null, file_path:null, updated_at:null}]));
+  const full = 'passport parent_passport cv grades grades_tr diploma diploma_tr poa nostrification';
+  return [
+    ['Testova Amina','offline_half','in_sk',true,D(full),[['TUKE','Aplikovaná informatika',20,'submitted','amina.test']],'demo-curator',''],
+    ['Primerov Daniyar','online_year','',false,D('passport'),[['Trenčín','Politologia',12,'draft','']],'demo-curator','Старт курса 2.11'],
+    ['Obraztsova Kamila','online_year','',false,D('passport'),[],'demo-curator',''],
+    ['Probnyi Timur','almaty_half','',true,D('passport parent_passport','diploma'),[['UPJŠ','Zubné lekárstvo',-3,'draft',''],['SZU','Zubné lekárstvo',40,'draft','']],'demo-curator-2',''],
+    ['Vymyshlenova Dana','med_online','',false,D('','passport'),[],'demo-curator-2',''],
+    ['Uslovnyi Alan','online','not_arrived',false,D('passport'),[],'demo-curator',''],
+    ['Maketova Aliya','offline_year','in_sk',true,D(full),[['UKF v Nitre','Manažment kultúry a turizmu',60,'accepted','aliya.test']],'demo-curator',''],
+    ['Shablonov Arsen','','',false,D('passport'),[],null,'','Номер 38 в Excel стоит у нескольких учеников'],
+    ['Demkina Saule','none','uni_only',false,D('passport cv'),[['UMB','',25,'draft','']],null,'','Такой же телефон уже есть в приложении у: Вымышленный Ученик. Это один человек или разные?'],
+    ['Fiktivnyi Ruslan','online_half','next_year',false,D('passport'),[],null,'']
+  ].map(([name, fmt, life, paid, docs, apps, cur, notes, chk], i) => Object.assign(fromV1({id:100+i, name, track:'base', docs:{}}), {phone:'+7700000' + String(1000+i), email:`test${i+1}@example.com`, curator_id:cur, curator_name:'', docs, stage:1, stage_status:'progress', activated:false,
+    course_format:fmt, life_status:life, paid, xls_no:4+i, university:'', apps:apps.map(([university, program, d, status, portal_login], j) => ({id:`x${i}${j}`, university, program, deadline:isoDay(d), status, portal_login})),
+    staff:{notes, needs_check:!!chk, check_note:chk||''}, priv:{birth_date:'2008-0' + (i%9+1) + '-15', passport_no:'TEST000' + i, address:'Адрес вымышленный, ' + (i+1), zip:'000000'}}));
 }
 const demo = {
   data: null,
   load(){
-    const forceAs = (new URLSearchParams(location.search).get('demo')==='student') ? 'demo-1' : (new URLSearchParams(location.search).get('demo')==='curator' ? 'curator' : null);
+    const forceAs = (new URLSearchParams(location.search).get('demo')==='student') ? 'demo-1' : (new URLSearchParams(location.search).get('demo')==='curator' ? 'curator' : new URLSearchParams(location.search).get('demo')==='admin' ? 'admin' : null);
     try{ const d = JSON.parse(localStorage.getItem(DEMO_KEY)); if (d && Array.isArray(d.students)){ if (forceAs){ d.as = forceAs; } this.data = d; if (forceAs) this.save(); return d; } }catch(e){}
     let v1 = null; try{ const o = JSON.parse(localStorage.getItem(DEMO_OLD_KEY)); if (o && Array.isArray(o.students)) v1 = o.students; }catch(e){}
-    this.data = {students:(v1 || v1Seed()).map(fromV1), as:forceAs || 'demo-1'};
+    this.data = {students:(v1 || v1Seed()).map(fromV1).concat(demoList()), as:forceAs || 'demo-1'};
     this.save(); return this.data;
   },
   save(){ try{ localStorage.setItem(DEMO_KEY, JSON.stringify(this.data)); }catch(e){} },
-  reset(){ try{ localStorage.removeItem(DEMO_KEY); }catch(e){} this.data = {students:v1Seed().map(fromV1), as:'curator'}; this.save(); },
+  reset(){ try{ localStorage.removeItem(DEMO_KEY); }catch(e){} this.data = {students:v1Seed().map(fromV1).concat(demoList()), as:'curator'}; this.save(); },
   apply(){
     const d = this.data;
     ctx.requests = []; ctx.amoUsers = [];
     if (d.as === 'admin'){ ctx.role = 'admin'; ctx.me = {id:'demo-admin', name:'Админ (демо)', role:'admin'}; ctx.students = d.students;
-      ctx.requests = (d.requests || DEMO_REQUESTS).slice(); ctx.amoUsers = DEMO_AMO_USERS; ctx.staff = [ctx.me, {id:'demo-curator', name:'Мохизода', role:'curator'}]; return; }
-    if (d.as === 'curator'){ ctx.role = 'curator'; ctx.me = {id:'demo-curator', name:'Мохизода', role:'curator'}; ctx.students = d.students; }
+      ctx.requests = (d.requests || DEMO_REQUESTS).slice(); ctx.amoUsers = DEMO_AMO_USERS; ctx.staff = [ctx.me, {id:'demo-curator', name:'Мохизода', role:'curator'}, {id:'demo-curator-2', name:'Куратор Вторая', role:'curator'}]; return; }
+    if (d.as === 'curator'){ ctx.role = 'curator'; ctx.me = {id:'demo-curator', name:'Мохизода', role:'curator'}; ctx.students = d.students.filter(s => s.curator_id === 'demo-curator'); }
     else { const s = d.students.find(x => x.id === d.as) || d.students[0]; ctx.role = 'student'; ctx.me = {id:'demo-student', name:s.full_name, role:'student'}; ctx.students = [s]; state.sid = s.id; }
     ctx.staff = [ctx.role==='curator' ? ctx.me : {id:'demo-curator', name:'Мохизода', role:'curator'}];
   },
@@ -740,10 +781,17 @@ const demo = {
   async setStage(sid, stage, status){ const st = this.find(sid); st.stage = stage; st.stage_status = status; this.save(); },
   async addStudent(f){
     const s = {id:'demo-'+Date.now(), full_name:f.full_name, short:shortName(f.full_name), phone:f.phone, curator_id:'demo-curator', curator_name:'Мохизода',
-      stage:1, stage_status:'progress', university:f.university, program:f.program, docs_deadline:null, extra:{cohort:'2027'}, activated:false, docs:{}};
+      stage:1, stage_status:'progress', university:f.university, program:f.program, docs_deadline:null, extra:{cohort:'2027'}, activated:false, docs:{}, email:'', cohort:'2026/27', course_format:'', life_status:'', paid:false, xls_no:this.nextNo(), apps:[], staff:blankStaff(), priv:{}};
     this.data.students.push(s); this.save(); return {student:s, code:randomCode(16)};
   },
   async newInvite(){ return randomCode(16); },
+  nextNo(){ return Math.max(0, ...this.data.students.map(s => s.xls_no || 0)) + 1; },
+  async patchStudent(sid, v){ Object.assign(this.find(sid), v); this.save(); }, async patchPrivate(sid, v){ const s = this.find(sid); s.priv = Object.assign({}, s.priv, v); this.save(); }, async patchStaff(sid, v){ Object.assign(this.find(sid).staff, v); this.save(); },
+  async setDoc(sid, type, status){ const s = this.find(sid); s.docs[type] = Object.assign({id:null, file_path:null}, s.docs[type], {status, reason:null, updated_at:new Date().toISOString()}); this.save(); },
+  async assign(ids, c){ ids.forEach(i => { this.find(i).curator_id = c; }); this.save(); return ids.length; },
+  async loadPrivate(ids){ return Object.fromEntries(ids.map(i => [i, this.find(i).priv || {}])); },
+  async addApp(){ return {id:randomCode(8), university:'', program:'', deadline:null, status:'draft', portal_login:''}; }, async patchApp(){ this.save(); }, async delApp(){ setTimeout(() => this.save(), 0); },
+  async createStudent(f){ const s = Object.assign(fromV1({id:Date.now(), name:f.full_name, track:'base', docs:{}}), {phone:f.phone, curator_id:f.curator_id, cohort:f.cohort, stage:1, stage_status:'progress', course_format:'', life_status:'', paid:false, xls_no:this.nextNo(), apps:[], activated:false}); this.data.students.push(s); this.save(); return s.id; },
   async fileUrl(sid, type){ return demoFiles[sid+'|'+type] || null; },
   async grantStaff(){ throw new Error('В демо команда не настраивается'); },
   async approveStaff(uid){ this.data.requests = (this.data.requests || DEMO_REQUESTS).filter(r => r.user_id !== uid); this.save(); },
@@ -769,15 +817,19 @@ function keyProblem(){
   }
   return null;
 }
+const blankStaff = () => ({notes:'', needs_check:false, check_note:''});
+// Supabase отдаёт не больше 1000 строк за раз: забираем частями.
+async function allRows(mk){ const out = []; for (let i = 0;; i += 1000){ const r = await mk().range(i, i + 999); if (r.error) throw r.error; out.push(...r.data); if (r.data.length < 1000) return out; } }
 function normLive(s, docs, curatorName){
   const d = {};
   docs.filter(x => x.student_id === s.id).forEach(x => { d[x.type] = {id:x.id, status:x.status, reason:x.return_reason, file_path:x.file_path, updated_at:x.updated_at}; });
   return {id:s.id, full_name:s.full_name, short:shortName(s.full_name), phone:s.phone||'', curator_id:s.curator_id, curator_name:curatorName||'',
     stage:Number(s.stage)||0, stage_status:s.stage_status||'progress', university:s.university||'', program:s.program||'base',
-    docs_deadline:s.docs_deadline, extra:s.extra||{}, activated:!!s.auth_user_id, docs:d,
+    docs_deadline:s.docs_deadline, extra:s.extra||{}, activated:!!s.auth_user_id, docs:d, email:s.email||'', cohort:s.cohort||'', course_format:s.course_format||'', life_status:s.life_status||'', paid:!!s.paid, xls_no:s.xls_no||null, apps:[], staff:blankStaff(),
     amo_lead_id:s.amo_lead_id||null, amo_status_id:s.amo_status_id||null, amo_responsible_id:s.amo_responsible_id||null,
     amo_pipeline_id:s.amo_pipeline_id||null, amo_left_at:s.amo_left_at||null, amo_synced_at:s.amo_synced_at||null};
 }
+function must(r){ if (r.error) throw r.error; if (!r.data || !r.data.length) throw new Error('forbidden'); return r.data; }
 const live = {
   async load(){
     const {data:{session}} = await sb.auth.getSession();
@@ -794,14 +846,15 @@ const live = {
       if (!status){ const r2 = await sb.rpc('request_staff_access', {p_name: meta.name || ''}); status = r2.error ? 'pending' : r2.data; }
       return {state: status === 'rejected' ? 'rejected' : 'pending', email: session.user.email, name: (rq.data && rq.data.name) || meta.name || ''};
     }
-    let sq = sb.from('students').select('id,full_name,phone,curator_id,stage,stage_status,university,program,docs_deadline,extra,auth_user_id,created_at,amo_lead_id,amo_status_id,amo_responsible_id,amo_pipeline_id,amo_left_at,amo_synced_at').order('created_at', {ascending:true});
-    if (prof.role === 'student') sq = sq.eq('auth_user_id', uid);
-    const sr = await sq; if (sr.error) throw sr.error;
-    const studs = sr.data || [];
+    const sq = () => { let sq = sb.from('students').select('id,full_name,phone,curator_id,stage,stage_status,university,program,docs_deadline,extra,auth_user_id,created_at,amo_lead_id,amo_status_id,amo_responsible_id,amo_pipeline_id,amo_left_at,amo_synced_at,email,cohort,course_format,life_status,paid,xls_no').order('created_at', {ascending:true}).order('id');
+    return prof.role === 'student' ? sq.eq('auth_user_id', uid) : sq; };
+    const studs = await allRows(sq);
     if (prof.role === 'student' && !studs.length) return {state:'unbound'};
-    let dq = sb.from('documents').select('id,student_id,type,status,return_reason,file_path,updated_at');
-    if (prof.role === 'student') dq = dq.eq('student_id', studs[0].id);
-    const dr = await dq; if (dr.error) throw dr.error;
+    const docs = await allRows(() => { const dq = sb.from('documents').select('id,student_id,type,status,return_reason,file_path,updated_at').order('id'); return prof.role === 'student' ? dq.eq('student_id', studs[0].id) : dq; });
+    let apps = [], staffRows = [];
+    if (prof.role !== 'student') [apps, staffRows] = await Promise.all([
+      allRows(() => sb.from('applications').select('id,student_id,university,program,deadline,status,portal_login').order('created_at').order('id')),
+      allRows(() => sb.from('student_staff').select('student_id,notes,needs_check,check_note').order('student_id'))]);
     // Этапы amo: если миграция amo.sql ещё не выполнена — просто работаем без них.
     const ar = await sb.from('amo_statuses').select('pipeline_id,status_id,name,sort,color,is_final').eq('pipeline_id', AMO.pipeline).order('sort');
     const amoStatuses = ar.error ? [] : (ar.data || []);
@@ -815,10 +868,12 @@ const live = {
       requests = q.error ? [] : (q.data || []);
       const a = await sb.from('amo_users').select('amo_user_id,name,profile_id').order('name');
       amoUsers = a.error ? [] : (a.data || []);
-    } else if (studs[0].curator_id){
+    } else if (studs[0] && studs[0].curator_id){
       const r = await sb.from('profiles').select('id,name').eq('id', studs[0].curator_id).maybeSingle(); curatorName = (r.data && r.data.name) || '';
     }
-    return {state:'ok', me:prof, amoStatuses, requests, amoUsers, students:studs.map(s => normLive(s, dr.data || [], curatorName || (staff.find(p => p.id === s.curator_id)||{}).name)), staff};
+    return {state:'ok', me:prof, amoStatuses, requests, amoUsers, staff,
+      students:studs.map(s => Object.assign(normLive(s, docs, curatorName || (staff.find(p => p.id === s.curator_id)||{}).name), {
+        apps:apps.filter(a => a.student_id === s.id), staff:staffRows.find(x => x.student_id === s.id) || blankStaff()}))};
   },
   async submitDoc(sid, type, file){
     const ext = file.type === 'application/pdf' ? 'pdf' : file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : /hei[cf]/.test(file.type) ? 'heic' : 'jpg';
@@ -857,20 +912,44 @@ const live = {
     const st = ctx.students.find(s => s.id === sid), p = st && st.docs[type] && st.docs[type].file_path; if (!p) return null;
     const r = await sb.storage.from('docs').createSignedUrl(p, 600); if (r.error) throw r.error; return r.data.signedUrl;
   },
+  // ---- список учеников: каждое поле сохраняется отдельно, чужие правки в других полях не затираются
+  async patchStudent(sid, v){ return must(await sb.from('students').update(v).eq('id', sid).select('id')); },
+  async assign(ids, curator){ let n = 0; for (let i = 0; i < ids.length; i += 50){ const r = await sb.from('students').update({curator_id:curator}).in('id', ids.slice(i, i + 50)).select('id'); n += must(r).length; } return n; },
+  async upsertRow(table, key, v){   // строка может ещё не существовать: сначала правим, если нет, то создаём
+    for (let i = 0; i < 2; i++){
+      let q = sb.from(table).update(v); Object.entries(key).forEach(([k, x]) => { q = q.eq(k, x); });
+      const u = await q.select(Object.keys(key)[0]); if (u.error) throw u.error; if (u.data.length) return;
+      const c = await sb.from(table).insert(Object.assign({}, key, v)); if (!c.error) return; if (c.error.code !== '23505') throw c.error;
+    }
+    throw new Error('forbidden');
+  },
+  patchPrivate(sid, v){ return this.upsertRow('student_private', {student_id:sid}, v); },
+  patchStaff(sid, v){ return this.upsertRow('student_staff', {student_id:sid}, v); },
+  setDoc(sid, type, status){ return this.upsertRow('documents', {student_id:sid, type}, {status, return_reason:null}); },
+  async loadPrivate(ids){ const m = {}; for (let i = 0; i < ids.length; i += 50){ const r = await sb.from('student_private').select('student_id,birth_date,passport_no,address,zip').in('student_id', ids.slice(i, i + 50)); if (r.error) throw r.error; r.data.forEach(x => { m[x.student_id] = x; }); } return m; },
+  async addApp(sid){ const r = await sb.from('applications').insert({student_id:sid}).select('id,student_id,university,program,deadline,status,portal_login').single(); if (r.error) throw r.error; return r.data; },
+  async patchApp(sid, id, v){ return must(await sb.from('applications').update(v).eq('id', id).select('id')); },
+  async delApp(sid, id){ return must(await sb.from('applications').delete().eq('id', id).select('id')); },
+  async createStudent(f){ const r = await sb.from('students').insert(f).select('id').single(); if (r.error) throw r.error; return r.data.id; },
   async grantStaff(email, role, name){ const r = await sb.rpc('set_staff_role', {p_email:email, p_role:role, p_name:name}); if (r.error) throw r.error; },
   async approveStaff(uid, amo){ const r = await sb.rpc('approve_staff_request', {p_user_id:uid, p_amo_user_id:amo || null, p_name:''}); if (r.error) throw r.error; },
   async rejectStaff(uid){ const r = await sb.rpc('reject_staff_request', {p_user_id:uid}); if (r.error) throw r.error; }
 };
 const store = () => DEMO ? demo : live;
+const spisok = window.ZaraSpisok({ctx, state, esc, ic, $, toast, errText, plural, daysLeft, parseDate, normPhone, DOCS, AGENCY_DOCS, amoLeadUrl, inviteCard, isStaff, store, render, refresh,
+  reload:() => scheduleReload(0), pickFile, uniNames:(FEED.unis||[]).map(u => u.short || u.name),
+  upload:async (sid, k, file) => { const f = await compressImage(file, 1600); if (f.size > MAX_FILE) throw new Error('too large'); await store().submitDoc(sid, k, f); }});
 
 async function refresh(){
   if (DEMO){
     if (demo.data.as === 'pending'){ ctx.role = null; gate('pending', {name:'Дания Серикова', email:'dania@example.com'}); $('openSettings').hidden = false; return; }
     demo.apply(); render(); return; }
-  let res;
+  let res; const seq = ctx.seq;
+  if (ctx.saving) return scheduleReload(600);
   try{ res = await live.load(); }catch(e){
     const off = !navigator.onLine || /Failed to fetch|NetworkError|network/i.test(String(e && e.message || e));
     if (!ctx.role) gate(off ? 'offline' : 'error', errText(e)); else toast(errText(e)); return; }
+  if (ctx.saving || ctx.seq !== seq) return scheduleReload(600);   // пока грузили, человек что-то поменял
   lastReload = Date.now();
   if (res.state !== 'ok'){
     unsubscribe(); ctx.role = null; ctx.me = null; ctx.students = [];
@@ -880,9 +959,9 @@ async function refresh(){
     else gate('unbound');
     return;
   }
-  if (ctx.inviteError){ toast('Ссылка уже использована — открыт ваш кабинет', 4000); ctx.inviteError = null; }
+  if (ctx.inviteError){ toast('Ссылка уже использована. Открыли ваш кабинет', 4000); ctx.inviteError = null; }
   const first = !ctx.role;
-  ctx.role = res.me.role; ctx.me = res.me; ctx.students = res.students; ctx.staff = res.staff; ctx.amoStatuses = res.amoStatuses || [];
+  ctx.role = res.me.role; ctx.me = res.me; const was = new Map(ctx.students.map(s => [s.id, s.priv])); ctx.students = res.students; ctx.students.forEach(s => { if (was.get(s.id)) s.priv = was.get(s.id); }); ctx.staff = res.staff; ctx.amoStatuses = res.amoStatuses || [];
   ctx.requests = res.requests || []; ctx.amoUsers = res.amoUsers || [];
   if (ctx.role === 'student') state.sid = ctx.students[0].id;
   render();
@@ -896,6 +975,8 @@ function subscribe(){
       .on('postgres_changes', {event:'*', schema:'public', table:'documents'}, () => scheduleReload())
       .on('postgres_changes', {event:'*', schema:'public', table:'students'}, () => scheduleReload())
       .on('postgres_changes', {event:'*', schema:'public', table:'amo_statuses'}, () => scheduleReload())
+      .on('postgres_changes', {event:'*', schema:'public', table:'applications'}, () => scheduleReload())
+      .on('postgres_changes', {event:'*', schema:'public', table:'student_staff'}, () => scheduleReload())
       .subscribe();
   }catch(e){ channel = null; }
 }
@@ -905,7 +986,7 @@ async function bootLive(){
   if (!configured()) return gate('setup');
   const bad = keyProblem(); if (bad) return gate('error', bad);
   gate('loading');
-  try{ await loadScript(SB_JS); }catch(e){ return gate('error', 'Не удалось загрузить библиотеку Supabase. Проверьте интернет и обновите страницу.'); }
+  try{ await loadScript(SB_JS); }catch(e){ return gate('error', 'Приложение не загрузилось. Проверьте интернет и обновите страницу.'); }
   sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, {
     auth:{persistSession:true, autoRefreshToken:true, detectSessionInUrl:false, storageKey:'zara-auth-v2'}
   });
@@ -915,7 +996,7 @@ async function bootLive(){
     // Ссылка из письма подтверждения: токены из адреса не берём, просто просим войти.
     const confirmed = /type=signup|access_token/.test(location.hash) && !/error/.test(location.hash);
     history.replaceState(null, '', location.pathname + location.search);
-    if (confirmed) setTimeout(() => toast('Почта подтверждена. Войдите с вашим email и паролем', 5000), 600);
+    if (confirmed) setTimeout(() => toast('Почта подтверждена. Войдите со своим email и паролем', 5000), 600);
   }
   await refresh();
   sb.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_OUT'){ unsubscribe(); ctx.role = null; ctx.me = null; ctx.students = []; gate('login'); } });
@@ -950,17 +1031,18 @@ function pickFile(cam){
     inp.onchange = () => res(inp.files && inp.files[0] || null); inp.click();
   });
 }
-function showInvite(name, phone, code){
-  ctx.lastInvite = {name, phone, link:inviteLink(code)};
+function showInvite(name, phone, code, sid){
+  ctx.lastInvite = {name, phone, sid, link:inviteLink(code)};
   state.peek = false; render();
   const c = $('inviteCard'); if (c) c.scrollIntoView({behavior:'smooth', block:'center'});
 }
 
 document.addEventListener('click', async e => {
   const t = e.target;
+  if (isStaff() && await spisok.onClick(t, act)) return;
   if (t.closest('#openSettings') || t.closest('#openSettings2')){ openSheet(); return; }
   if (t.closest('#closeSettings') || t.closest('#sheetBg')){ sheet(false); return; }
-  if (t.closest('#backBtn')){ state.peek = false; render(); scrollTo(0,0); return; }
+  if (t.closest('#backBtn')){ state.peek = false; state.view = 'list'; render(); scrollTo(0,0); return; }
   if (t.closest('#logout')){
     if (DEMO){ demo.data.as = 'curator'; demo.save(); sheet(false); refresh(); return; }
     if (ctx.role === 'student' && !confirm('Выйти? Войти снова можно будет только по новой ссылке от куратора.')) return;
@@ -968,14 +1050,14 @@ document.addEventListener('click', async e => {
   }
   const gt = t.closest('[data-gate]');
   if (gt && !DEMO){ gate(gt.dataset.gate); const f = document.querySelector('#gate input'); if (f) f.focus(); return; }
-  if (t.closest('#recheck')){ act(t.closest('#recheck'), async () => { await refresh(); if (!ctx.role) toast('Пока ждём подтверждения от администратора'); }); return; }
+  if (t.closest('#recheck')){ act(t.closest('#recheck'), async () => { await refresh(); if (!ctx.role) toast('Админ пока не подтвердил заявку'); }); return; }
   const aps = t.closest('[data-approve-staff]');
   if (aps){
     const uid = aps.dataset.approveStaff, r = ctx.requests.find(x => x.user_id === uid); if (!r) return;
     const sel = Array.from(document.querySelectorAll('[data-amofor]')).find(x => x.dataset.amofor === uid);
     const amo = sel && sel.value ? Number(sel.value) : null, amoName = amo ? (ctx.amoUsers.find(a => a.amo_user_id === amo) || {}).name : '';
-    if (!confirm(`Дать доступ куратора: ${r.name || r.email}?${amoName ? `\nВ amo это: ${amoName}.` : '\nБез связи с amo — учеников назначите вручную.'}`)) return;
-    act(aps, async () => { await store().approveStaff(uid, amo); await refresh(); toast(`${r.name || r.email} — теперь куратор`); });
+    if (!confirm(`Дать доступ куратора: ${r.name || r.email}?${amoName ? `\nВ amo это: ${amoName}.` : '\nБез связи с amo. Учеников назначите вручную.'}`)) return;
+    act(aps, async () => { await store().approveStaff(uid, amo); await refresh(); toast(`${r.name || r.email}: теперь куратор`); });
     return;
   }
   const rjs = t.closest('[data-reject-staff]');
@@ -1012,45 +1094,48 @@ document.addEventListener('click', async e => {
     const w = DEMO ? null : window.open('', '_blank'); // открываем окно сразу, иначе iOS блокирует
     act(vw, async () => {
       const url = await store().fileUrl(sid, k);
-      if (!url){ if (w) w.close(); toast(DEMO ? 'В демо файл есть только для загруженных в этой вкладке' : 'Файл не найден'); return; }
+      if (!url){ if (w) w.close(); toast(DEMO ? 'В демо открываются только файлы, загруженные в этой вкладке' : 'Файл не найден'); return; }
       if (w) w.location.href = url; else window.open(url, '_blank');
     });
     return;
   }
   const ac = t.closest('[data-accept]');
   if (ac){ const [sid, k] = ac.dataset.accept.split('|');
-    act(ac, async () => { await store().review(sid, k, true); await refresh(); toast(`${DOCS[k].n} — принят`); }); return; }
+    act(ac, async () => { await store().review(sid, k, true); await refresh(); toast(`${DOCS[k].n}: принято`); }); return; }
   const rj = t.closest('[data-reject]');
   if (rj){
     const key = rj.dataset.reject, [sid, k] = key.split('|');
     const sel = Array.from(document.querySelectorAll('[data-reason]')).find(x => x.dataset.reason === key);
-    let reason = sel && sel.value !== 'custom' ? REASONS[Number(sel.value)] : prompt('Причина возврата — ученик увидит её дословно:');
+    let reason = sel && sel.value !== 'custom' ? REASONS[Number(sel.value)] : prompt('Что исправить? Ученик увидит этот текст.');
     if (!reason || !reason.trim()) return;
-    act(rj, async () => { await store().review(sid, k, false, reason.trim()); await refresh(); toast(`${DOCS[k].n} — возвращён с причиной`); });
+    act(rj, async () => { await store().review(sid, k, false, reason.trim()); await refresh(); toast(`${DOCS[k].n}: вернули ученику`); });
     return;
   }
   const op = t.closest('[data-open]');
-  if (op){ state.sid = op.dataset.open; state.screen = 'path'; state.peek = true; render(); scrollTo(0,0); return; }
+  if (op){ state.sid = op.dataset.open; state.screen = 'path'; state.view = 'work'; state.card = null; state.peek = true; render(); scrollTo(0,0); return; }
   const inv = t.closest('[data-invite]');
   if (inv){
     const st = ctx.students.find(s => s.id === inv.dataset.invite); if (!st) return;
     if (!confirm(`Выдать новую ссылку для ${st.full_name}? Старая ссылка и текущий вход ученика перестанут работать.`)) return;
-    act(inv, async () => { const code = await store().newInvite(st.id); if (!DEMO) await refresh(); showInvite(st.full_name, st.phone, code); });
+    act(inv, async () => { const code = await store().newInvite(st.id); if (!DEMO) await refresh(); showInvite(st.full_name, st.phone, code, st.id); });
     return;
   }
   const as = t.closest('[data-amosync]');
   if (as && !DEMO){
-    act(as, async () => { toast('Синхронизация с amo…', 20000); const d = await live.amoSync(); await refresh();
+    act(as, async () => { toast('Обновляем из amo…', 20000); const d = await live.amoSync(); await refresh();
       toast(`amo: сделок ${d.leads||0}, новых ${d.created||0}, привязано ${d.linked||0}, обновлено ${(d.updated||0)+(d.left||0)}`, 5000); });
     return;
   }
   const cp = t.closest('[data-copy]');
-  if (cp){ const ok = await copyText(cp.dataset.copy); toast(ok ? 'Ссылка скопирована' : 'Не удалось скопировать — выделите ссылку вручную'); return; }
+  if (cp){ const ok = await copyText(cp.dataset.copy); toast(ok ? 'Ссылка скопирована' : 'Не получилось скопировать. Выделите ссылку и скопируйте сами'); return; }
 });
 
+document.addEventListener('input', e => { if (isStaff()) spisok.onInput(e.target); });
+document.addEventListener('focusout', () => setTimeout(() => { if (ctx.deferred && isStaff() && !spisok.typing()) render(); }, 150));
 document.addEventListener('change', e => {
   const t = e.target;
-  if (t.id === 'who'){ state.sid = t.value; state.screen = 'path'; state.peek = true; render(); sheet(false); return; }
+  if (isStaff() && spisok.onChange(t)) return;
+  if (t.id === 'who'){ state.sid = t.value; state.screen = 'path'; state.view = 'work'; state.card = null; state.peek = true; render(); sheet(false); return; }
   if (t.id === 'demoAs'){ demo.data.as = t.value; demo.save(); state.screen = t.value.startsWith('demo-') ? 'home' : 'path'; state.peek = false; sheet(false); refresh(); scrollTo(0,0); return; }
   const sg = t.closest('[data-stage]');
   if (sg){ const st = ctx.students.find(s => s.id === sg.dataset.stage); if (!st) return;
@@ -1063,6 +1148,7 @@ document.addEventListener('change', e => {
 document.addEventListener('submit', e => {
   const f = e.target; e.preventDefault();
   const btn = f.querySelector('[type=submit]');
+  if (isStaff() && spisok.onSubmit(f, act)) return;
   if (f.id === 'loginForm'){
     act(btn, async () => {
       const r = await sb.auth.signInWithPassword({email:$('lEmail').value.trim(), password:$('lPass').value});
@@ -1077,12 +1163,12 @@ document.addEventListener('submit', e => {
       const r = await sb.auth.signUp({email, password:pass, options:{data:{name}, emailRedirectTo: location.origin + location.pathname}});
       if (r.error){ gate('signup', errText(r.error)); $('sName').value = name; $('sEmail').value = email; return; }
       // Supabase не говорит, что email уже занят (защита от перебора): у такого «пользователя» нет identities.
-      if (r.data.user && Array.isArray(r.data.user.identities) && !r.data.user.identities.length){ gate('login', 'Этот email уже зарегистрирован — войдите с ним.'); return; }
+      if (r.data.user && Array.isArray(r.data.user.identities) && !r.data.user.identities.length){ gate('login', 'Этот email уже зарегистрирован. Войдите с ним.'); return; }
       if (r.data.session) await refresh(); else gate('signupDone', email);
     });
   } else if (f.id === 'inviteForm'){
     const raw = $('iCode').value.trim(), m = raw.match(/invite=([A-Za-z0-9_-]{10,})/) || raw.match(/^([A-Za-z0-9_-]{10,})$/);
-    if (!m){ toast('Не похоже на ссылку-приглашение. Скопируйте ссылку из сообщения куратора целиком.', 4000); return; }
+    if (!m){ toast('Это не похоже на ссылку для входа. Скопируйте её целиком из сообщения куратора.', 4000); return; }
     act(btn, async () => { await claimInvite(m[1]); await refresh(); });
   } else if (f.id === 'addForm'){
     const data = {full_name:$('fName').value.trim().replace(/\s+/g,' '), phone:$('fPhone').value.trim(), program:$('fProgram').value, university:$('fUni').value,
@@ -1109,7 +1195,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!hadSW || reloaded) return;
     const typing = document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
-    if (typing){ toast('Приложение обновлено — новая версия откроется при следующем запуске', 4000); return; }
+    if (typing){ toast('Приложение обновилось. Новая версия откроется при следующем запуске', 4000); return; }
     reloaded = true; location.reload();
   });
   navigator.serviceWorker.register('sw.js').then(r => r.update()).catch(() => {});

@@ -1,7 +1,7 @@
 {
-  "name": "Zara — кабинет",
+  "name": "Zara: кабинет",
   "short_name": "Zara",
-  "description": "Zara Agency: кабинет ученика и консоль кураторов — путь в вуз Словакии, документы, вуз, словацкий",
+  "description": "Zara Agency: кабинет ученика и куратора. Путь в вуз Словакии, документы, словацкий",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
