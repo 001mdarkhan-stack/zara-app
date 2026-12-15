@@ -180,10 +180,13 @@ async function compressImage(file, max){
 const ctx = { role:null, me:null, students:[], staff:[], lastInvite:null, amoStatuses:[], requests:[], amoUsers:[] };
 // amoCRM: воронка кураторов «Операционный отдел». Этапы берутся из amo_statuses (их меняют кураторы в amo).
 const AMO = {domain:'slovakschoolzara.amocrm.ru', pipeline:11233474, skip:[88121754, 143], won:142, lost:143};
+// 15.12: кураторы Zara в amo не работают (раньше вели Excel). Этапы ведут здесь. true вернёт связку с amo.
+const AMO_ON = false;
 const amoLeadUrl = id => `https://${AMO.domain}/leads/detail/${encodeURIComponent(id)}`;
 const isDocsStage = name => /документ/i.test(String(name||''));
 // Путь из amo: только если у ученика есть сделка, она в воронке и этапы уже загружены.
 function amoPath(st){
+  if (!AMO_ON) return null;
   if (!st.amo_lead_id || st.amo_left_at || !ctx.amoStatuses.length) return null;
   const list = ctx.amoStatuses.filter(s => Number(s.pipeline_id) === AMO.pipeline && !AMO.skip.includes(Number(s.status_id)))
     .sort((a,b) => a.sort - b.sort);
@@ -542,7 +545,7 @@ function renderConsole(){
 
   const rows = ctx.students.map(st => {
     const tr = track(st), c = counts(st), ss = stages(st), ap = amoPath(st);
-    const lead = st.amo_lead_id ? `<a class="mini line" href="${esc(amoLeadUrl(st.amo_lead_id))}" target="_blank" rel="noopener">Сделка в amo</a>` : '';
+    const lead = AMO_ON && st.amo_lead_id ? `<a class="mini line" href="${esc(amoLeadUrl(st.amo_lead_id))}" target="_blank" rel="noopener">Сделка в amo</a>` : '';
     let mid, statusSel;
     if (ap){
       const cs = ss.find(s => s.cur), name = ap.curId === AMO.lost ? 'Закрыто в amo' : ap.curId === AMO.won ? 'Готово' : (ap.cur ? ap.cur.name : 'этап не найден');
@@ -553,7 +556,7 @@ function renderConsole(){
       const stageSel = `<select data-stage="${esc(st.id)}" aria-label="Этап">${tr.stages.map((s,i)=>`<option value="${i}"${i===st.stage?' selected':''}>${i+1}. ${esc(s.t)}</option>`).join('')}</select>`;
       statusSel = cur.derive==='docs' ? `<span class="chip ${c.bad?'pop':c.todo?'brand':''}">${esc(cur.s)}</span>`
         : `<select data-status="${esc(st.id)}" aria-label="Статус этапа">${STAGE_STATUSES.map(v=>`<option value="${v}"${st.stage_status===v?' selected':''}>${STLABEL[v]}</option>`).join('')}</select>`;
-      mid = `<div>${stageSel}<small>${st.amo_lead_id&&st.amo_left_at?'сделка ушла из воронки кураторов, ':''}${cur.derive==='docs'?'документы считаются автоматически':'статус этапа справа'}</small></div>`;
+      mid = `<div>${stageSel}<small>${AMO_ON&&st.amo_lead_id&&st.amo_left_at?'сделка ушла из воронки кураторов, ':''}${cur.derive==='docs'?'документы считаются автоматически':'статус этапа справа'}</small></div>`;
     }
     return `<div class="srow"><div><b>${esc(st.full_name)}</b><small>${esc(ap?'amo, Операционный отдел':tr.name)}, документы ${c.ok} из ${c.total}${st.phone?', '+esc(st.phone):''}${admin&&st.curator_id?', '+esc(staffName(st.curator_id)):''}</small>
         <small>${st.activated?'<span class="dot ok"></span>вошёл по ссылке':'<span class="dot"></span>ещё не входил'}</small></div>
@@ -572,19 +575,17 @@ function renderConsole(){
       <button class="btn line" type="submit">Назначить роль</button>
     </form></div>` : '';
 
-  const freeAmo = ctx.amoUsers.filter(a => !a.profile_id && a.amo_user_id !== 14173202);
   const reqs = admin && ctx.requests.length ? `<div class="panel req-panel"><h3>Новые сотрудники (${ctx.requests.length})</h3>
-    <p class="hint">Зарегистрировались сами и ждут доступа. Одобряйте только тех, кого знаете. Выберите, кто это в amo: его ученики из amo сразу появятся у него.</p>
+    <p class="hint">Зарегистрировались сами и ждут доступа. Одобряйте только тех, кого знаете. После этого назначьте куратору учеников во вкладке «Список учеников».</p>
     ${ctx.requests.map(r => { const k = esc(r.user_id); return `<div class="q req"><div style="min-width:0"><b style="font-size:15px;font-weight:600">${esc(r.name||'Без имени')}</b>
       <small style="display:block;font-size:12.5px;color:var(--muted);word-break:break-all">${esc(r.email)}, ${esc(fmtWhen(r.created_at))}</small></div>
-      <div class="q-act"><select data-amofor="${k}" data-k="amo:${k}" aria-label="Пользователь amo"><option value="">Кто это в amo? (можно не выбирать)</option>${freeAmo.map(a=>`<option value="${esc(a.amo_user_id)}">${esc(a.name)}, amo ${esc(a.amo_user_id)}</option>`).join('')}</select>
-        <button class="mini line" data-reject-staff="${k}">Отклонить</button><button class="mini" data-approve-staff="${k}">Одобрить как куратора</button></div></div>`; }).join('')}</div>` : '';
+      <div class="q-act"><button class="mini line" data-reject-staff="${k}">Отклонить</button><button class="mini" data-approve-staff="${k}">Одобрить как куратора</button></div></div>`; }).join('')}</div>` : '';
 
   el.innerHTML = `${tabs}${reqs}<div class="panel"><h3>Очередь проверки${queue.length?` (${queue.length})`:''}</h3>
       <p class="hint">Всё, что загрузили ученики. Причину возврата ученик увидит слово в слово.</p>${qhtml}</div>
     ${addForm}
-    <div class="panel"><h3>Ученики (${ctx.students.length})</h3><p class="hint">Если у ученика есть сделка в amo, меняйте этап там (воронка «Операционный отдел»), здесь он обновится сам. У остальных меняйте этап прямо в строке. Кнопка «Ссылка» выдаёт новую ссылку, если ученик потерял вход.</p>
-      ${admin && !DEMO ? `<div class="q-act" style="margin-bottom:8px"><button class="mini line" data-amosync="1">Обновить из amo</button></div>` : ''}${rows}</div>
+    <div class="panel"><h3>Ученики (${ctx.students.length})</h3><p class="hint">Меняйте этап прямо в строке, ученик увидит его у себя. Кнопка «Ссылка» выдаёт новую ссылку, если ученик потерял вход.</p>
+      ${AMO_ON && admin && !DEMO ? `<div class="q-act" style="margin-bottom:8px"><button class="mini line" data-amosync="1">Обновить из amo</button></div>` : ''}${rows}</div>
     ${team}`;
   restoreInputs(el, kept);
 }
@@ -888,7 +889,7 @@ const live = {
     if (r.error) throw r.error; if (!r.data || !r.data.length) throw new Error('forbidden');
     // Примечание в сделку amo (не мешает работе, если amo недоступен)
     const st = ctx.students.find(s => s.id === sid);
-    if (st && st.amo_lead_id) sb.functions.invoke('amo-sync', {body:{mode:'note', student_id:sid, doc_type:type, doc_name:(DOCS[type]||{}).n || type}}).catch(() => {});
+    if (AMO_ON && st && st.amo_lead_id) sb.functions.invoke('amo-sync', {body:{mode:'note', student_id:sid, doc_type:type, doc_name:(DOCS[type]||{}).n || type}}).catch(() => {});
   },
   async amoSync(){
     const r = await sb.functions.invoke('amo-sync', {body:{mode:'full'}});
@@ -936,7 +937,7 @@ const live = {
   async rejectStaff(uid){ const r = await sb.rpc('reject_staff_request', {p_user_id:uid}); if (r.error) throw r.error; }
 };
 const store = () => DEMO ? demo : live;
-const spisok = window.ZaraSpisok({ctx, state, esc, ic, $, toast, errText, plural, daysLeft, parseDate, normPhone, DOCS, AGENCY_DOCS, amoLeadUrl, inviteCard, isStaff, store, render, refresh,
+const spisok = window.ZaraSpisok({ctx, state, esc, ic, $, toast, errText, plural, daysLeft, parseDate, normPhone, DOCS, AGENCY_DOCS, amoLeadUrl, AMO_ON, inviteCard, isStaff, store, render, refresh,
   reload:() => scheduleReload(0), pickFile, uniNames:(FEED.unis||[]).map(u => u.short || u.name),
   upload:async (sid, k, file) => { const f = await compressImage(file, 1600); if (f.size > MAX_FILE) throw new Error('too large'); await store().submitDoc(sid, k, f); }});
 
@@ -1054,10 +1055,8 @@ document.addEventListener('click', async e => {
   const aps = t.closest('[data-approve-staff]');
   if (aps){
     const uid = aps.dataset.approveStaff, r = ctx.requests.find(x => x.user_id === uid); if (!r) return;
-    const sel = Array.from(document.querySelectorAll('[data-amofor]')).find(x => x.dataset.amofor === uid);
-    const amo = sel && sel.value ? Number(sel.value) : null, amoName = amo ? (ctx.amoUsers.find(a => a.amo_user_id === amo) || {}).name : '';
-    if (!confirm(`Дать доступ куратора: ${r.name || r.email}?${amoName ? `\nВ amo это: ${amoName}.` : '\nБез связи с amo. Учеников назначите вручную.'}`)) return;
-    act(aps, async () => { await store().approveStaff(uid, amo); await refresh(); toast(`${r.name || r.email}: теперь куратор`); });
+    if (!confirm(`Дать доступ куратора: ${r.name || r.email}?\nУчеников назначите потом в «Списке учеников».`)) return;
+    act(aps, async () => { await store().approveStaff(uid, null); await refresh(); toast(`${r.name || r.email}: теперь куратор`); });
     return;
   }
   const rjs = t.closest('[data-reject-staff]');

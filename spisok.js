@@ -146,7 +146,7 @@ function cardHtml(){
   return `<div class="cd-h"><button type="button" class="iconbtn" id="cardX" aria-label="Закрыть карточку">${ic('back')}</button><div class="cd-t"><b>${st.xls_no ? st.xls_no + '. ' : ''}${esc(st.full_name)}</b><small id="sv2" role="status">${svText}</small></div></div>
   <div class="cd-b">
     ${st.staff.needs_check ? `<div class="chk">${ic('alert')}<div><b>Проверить</b>${esc(st.staff.check_note).split('\n').map(x => `<p>${x}</p>`).join('')}<button type="button" class="mini" data-checked="${esc(st.id)}">Проверено, убрать пометку</button></div></div>` : ''}
-    <div class="cd-act"><button type="button" class="mini line" data-open="${esc(st.id)}">Кабинет ученика</button><button type="button" class="mini line" data-invite="${esc(st.id)}">Ссылка ученику</button>${st.amo_lead_id ? `<a class="mini line" href="${esc(api.amoLeadUrl(st.amo_lead_id))}" target="_blank" rel="noopener">Сделка в amo</a>` : ''}</div>
+    <div class="cd-act"><button type="button" class="mini line" data-open="${esc(st.id)}">Кабинет ученика</button><button type="button" class="mini line" data-invite="${esc(st.id)}">Ссылка ученику</button>${api.AMO_ON && st.amo_lead_id ? `<a class="mini line" href="${esc(api.amoLeadUrl(st.amo_lead_id))}" target="_blank" rel="noopener">Сделка в amo</a>` : ''}</div>
     ${ctx.lastInvite && ctx.lastInvite.sid === st.id ? api.inviteCard() : ''}
     <h3>Личные данные</h3>
     ${fld('Имя и фамилия', s+'full_name', st.full_name, {attr:'maxlength="120"'})}
